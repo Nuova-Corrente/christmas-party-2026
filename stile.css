@@ -31,7 +31,8 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #16020a; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #16020a; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { font-family: var(--sans); color: var(--panna); touch-action: manipulation; }
 button { font: inherit; color: inherit; }
 
@@ -74,6 +75,9 @@ button { font: inherit; color: inherit; }
 .sigillo .anello { position: absolute; inset: -16%; border-radius: 50%; border: 2px solid rgba(255, 210, 122, .85); animation: chiama 1.8s ease-out infinite; pointer-events: none; }
 @keyframes chiama { from { transform: scale(.75); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
 .sigillo.rotto { visibility: hidden; }
+/* il tocco si sente subito, anche se dal telefono Lumii e la musica stanno ancora arrivando */
+.sigillo.premuto { animation: premi .4s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes premi { 35% { transform: translate(-50%, -50%) scale(.88); } 100% { transform: translate(-50%, -50%) scale(1); } }
 .coccio { position: absolute; z-index: 6; pointer-events: none; }
 
 .invito-tocco { margin: clamp(22px, 4.5vh, 44px) 0 0; font-weight: 700; font-size: clamp(14px, 2vh, 17px); letter-spacing: .12em; text-transform: uppercase; color: var(--oro-chiaro); opacity: .9; display: flex; align-items: center; gap: .7em; transition: opacity .4s; }
@@ -93,10 +97,13 @@ button { font: inherit; color: inherit; }
 .carta.aperta .piega-orizzontale { opacity: 1; }
 
 .carta-testa { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 10px; border-bottom: 1px solid rgba(196, 140, 52, .35); }
+/* sul telefono il bottone della musica (40 px, a 12 px dal bordo) sta sopra l'angolo della lettera: la scritta
+   «Christmas Party 2026» si ferma 6 px prima di lui (la lettera e' larga il 92% dello schermo, il suo margine il 6%) */
+@media (max-width: 560px) { .carta-testa { padding-right: max(2px, calc(60px - 10vw)); } }
 .carta-logo { height: clamp(20px, 3.2vh, 28px); width: auto; }
 .carta-evento { font-weight: 800; font-size: clamp(10px, 1.45vh, 12px); letter-spacing: .26em; text-transform: uppercase; color: var(--oro-bruno); }
 
-.saluto { position: relative; display: flex; align-items: baseline; flex-wrap: nowrap; gap: 0; margin-top: clamp(16px, 3.2vh, 30px); font-family: var(--penna); font-size: calc(clamp(38px, 6.6vh, 60px) * var(--k, 1)); line-height: 1.1; color: var(--inchiostro); white-space: nowrap; transition: font-size .25s; }
+.saluto { position: relative; display: flex; align-items: baseline; flex-wrap: nowrap; gap: 0; margin-top: calc(clamp(16px, 3.2vh, 30px) * var(--s, 1)); font-family: var(--penna); font-size: calc(clamp(38px, 6.6vh, 60px) * var(--k, 1)); line-height: 1.1; color: var(--inchiostro); white-space: nowrap; transition: font-size .25s; }
 .ciao { margin-right: .22em; opacity: 0; transform: translateY(8px); transition: opacity .6s, transform .6s; }
 .carta.pronta .ciao { opacity: 1; transform: none; }
 .campo-nome { position: relative; display: inline-flex; align-items: baseline; min-width: 4.2em; cursor: text; }
@@ -130,21 +137,23 @@ button { font: inherit; color: inherit; }
 .bottone-oro:not(:disabled) { animation: invita 2.4s ease-in-out infinite; }
 @keyframes invita { 50% { box-shadow: 0 10px 30px rgba(255, 170, 60, .6), 0 0 0 1px rgba(255, 255, 255, .6) inset, 0 -2px 0 rgba(120, 70, 0, .35) inset, 0 0 0 6px rgba(255, 210, 122, .18); } }
 
-.corpo { position: relative; pointer-events: none; margin-top: clamp(4px, 1.2vh, 12px); font-family: var(--testo); font-style: italic; font-weight: 600; font-size: clamp(18px, 2.6vh, 23px); line-height: 1.28; color: var(--inchiostro); }
+/* --s: sullo schermo basso (iPhone SE, la finestra di WhatsApp) la lettera si stringe un poco finche' la firma sta
+   sopra «Ci sarò»; lo misura adattaLettera() in invito.js, perche' la penna cambia da un telefono all'altro */
+.corpo { position: relative; pointer-events: none; margin-top: calc(clamp(4px, 1.2vh, 12px) * var(--s, 1)); font-family: var(--testo); font-style: italic; font-weight: 600; font-size: calc(clamp(18px, 2.6vh, 23px) * var(--s, 1)); line-height: 1.28; color: var(--inchiostro); }
 .corpo > * { margin: 0; }
 .corpo [data-b] { --rivela: 0; clip-path: inset(-60% calc(100% - var(--rivela) * 110%) -45% calc(var(--rivela) * -8%)); opacity: calc(.2 + var(--rivela) * .8); }
 .corpo .riga + .riga { margin-top: .08em; }
-.evento { margin-top: clamp(8px, 1.6vh, 16px) !important; font-family: var(--sans); font-weight: 900; font-size: clamp(30px, 5.6vh, 50px); line-height: .92; letter-spacing: -.02em; text-transform: uppercase; }
+.evento { margin-top: calc(clamp(8px, 1.6vh, 16px) * var(--s, 1)) !important; font-family: var(--sans); font-weight: 900; font-size: calc(clamp(30px, 5.6vh, 50px) * var(--s, 1)); line-height: .92; letter-spacing: -.02em; text-transform: uppercase; }
 .evento span { display: inline-block; }
 .evento .oro, .evento { background: var(--oro-carta); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: brilla 6s linear infinite; filter: drop-shadow(0 2px 0 rgba(120, 70, 10, .25)); }
 .evento.colpo { animation: brilla 6s linear infinite, sbatte .7s cubic-bezier(.2, 1.5, .3, 1) both; }
 @keyframes sbatte { 0% { transform: scale(1.9); filter: blur(8px) brightness(2.4); } 60% { transform: scale(.97); filter: blur(0) brightness(1.3); } 100% { transform: none; filter: drop-shadow(0 2px 0 rgba(120, 70, 10, .25)); } }
-.dove { margin-top: .32em !important; font-family: var(--sans); font-weight: 700; font-size: clamp(15px, 2.25vh, 19px); letter-spacing: .02em; color: #5a2a12; }
+.dove { margin-top: .32em !important; font-family: var(--sans); font-weight: 700; font-size: calc(clamp(15px, 2.25vh, 19px) * var(--s, 1)); letter-spacing: .02em; color: #5a2a12; }
 .dove + .dove { margin-top: .12em !important; }
 .da-inserire { border-bottom: 1.5px dashed rgba(196, 140, 52, .9); padding-bottom: 1px; }
 .dove .icona { display: inline-block; width: 1.3em; color: var(--oro-scuro); }
 .chiusa { margin-top: .5em !important; }
-.firma-babbo { margin-top: .25em !important; text-align: right; font-family: var(--penna); font-size: clamp(30px, 4.8vh, 44px); line-height: 1.05; color: var(--inchiostro); }
+.firma-babbo { margin-top: .25em !important; text-align: right; font-family: var(--penna); font-size: calc(clamp(30px, 4.8vh, 44px) * var(--s, 1)); line-height: 1.05; color: var(--inchiostro); }
 .firma-babbo span { display: inline-block; white-space: nowrap; font-size: .78em; color: var(--oro-bruno); } /* «& Lumii» va a capo tutto insieme */
 
 .risposta { position: absolute; left: clamp(20px, 6vw, 34px); right: clamp(20px, 6vw, 34px); bottom: clamp(16px, 3vh, 30px); display: flex; flex-direction: column; align-items: center; gap: 7px; transform: translateY(14px); transition: opacity .5s, transform .5s cubic-bezier(.2, 1.4, .3, 1); pointer-events: none; }
@@ -198,6 +207,16 @@ button { font: inherit; color: inherit; }
 .scheda-azioni { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
 .bottone-vetro { display: inline-block; text-decoration: none; border: 0; border-radius: 999px; padding: 11px 16px; font-weight: 800; font-size: 13px; letter-spacing: .04em; color: #3b1a08; cursor: pointer; background: linear-gradient(180deg, #fff1c9, #ffd27a 50%, #e9a63a); box-shadow: 0 8px 18px rgba(0, 0, 0, .3); }
 .scheda .bottone-testo { margin-top: 8px; color: var(--oro-chiaro); }
+/* lo schermo basso (iPhone SE, la finestra di WhatsApp): l'albero deve stare intero fra i testi e la scheda. Le classi
+   le mette boxAlbero() in invito.js quando misura che non c'e' posto: prima la scheda si fa stretta (il titolo e' gia'
+   in alto, i due bottoni in fila), poi, se non basta, va via la riga piccola sotto il numero */
+#albero.stretta .scheda { padding: 12px 14px 8px; }
+#albero.stretta .scheda-evento { display: none; }
+#albero.stretta .scheda-riga:first-of-type { margin-top: 0; }
+#albero.stretta .scheda-azioni { margin-top: 10px; gap: 8px; }
+#albero.stretta .bottone-vetro { padding: 10px 12px; font-size: 12.5px; letter-spacing: .02em; white-space: nowrap; }
+#albero.stretta .scheda .bottone-testo { margin-top: 4px; }
+#albero.strettissima .albero-testi .stella-nota { display: none; }
 .nota { position: fixed; left: 50%; bottom: 18px; z-index: 9; transform: translate(-50%, calc(100% + 40px)); opacity: 0; padding: 10px 16px; border-radius: 999px; background: rgba(30, 4, 10, .88); color: var(--oro-chiaro); font-weight: 700; font-size: 13px; box-shadow: 0 0 0 1px rgba(255, 210, 122, .45) inset; transition: transform .45s cubic-bezier(.2, 1.3, .3, 1), opacity .3s; pointer-events: none; }
 .nota.su { transform: translate(-50%, 0); opacity: 1; }
 
@@ -234,7 +253,18 @@ button { font: inherit; color: inherit; }
   .busta, .bottone-oro, #babbo.saluta { animation: none; }
 }
 
-/* ── dove la pagina non puo' partire (anteprima dei file sull'iPhone, visori senza JavaScript): come aprirla ─────── */
-.senza-script { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px; text-align: center;
+/* ── dove la pagina non puo' partire: l'anteprima dei file sull'iPhone (WhatsApp, File, Mail), dove gli script non
+   girano, o un telefono che non ce la fa. Il cartello c'e' sempre; lo toglie lo script in testa alla pagina (classe
+   «js» su <html>) appena gli script girano. Torna con la classe «ferma» se la lettera non parte. ─────────────────── */
+.senza-script { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: max(32px, env(safe-area-inset-top)) 28px max(32px, env(safe-area-inset-bottom)); text-align: center;
   background: radial-gradient(120% 90% at 50% 20%, #8d1426 0%, #4a0812 60%, #2a0509 100%); color: var(--panna); }
-.senza-script p:last-child { max-width: 26em; margin: 0; font-weight: 600; font-size: 17px; line-height: 1.45; color: var(--oro-chiaro); }
+.js .senza-script { display: none; }
+.senza-script .titolo { margin: 0 0 4px; }
+.senza-script .spiega { max-width: 24em; margin: 0; font-weight: 600; font-size: 17px; line-height: 1.45; color: var(--oro-chiaro); }
+.senza-script .apri { display: inline-block; margin-top: 4px; padding: 16px 30px; border-radius: 999px; font-weight: 900; font-size: 17px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; color: #3b1a08;
+  background: linear-gradient(180deg, #fff1c9, #ffd27a 55%, #e9a63a); box-shadow: 0 10px 30px rgba(255, 170, 60, .35), 0 0 0 1px rgba(255, 255, 255, .6) inset; }
+.senza-script .indirizzo { margin: 0; font-size: 13px; letter-spacing: .02em; color: rgba(255, 241, 201, .7); word-break: break-all; -webkit-user-select: all; user-select: all; }
+.senza-script .solo-ferma, .senza-script .errore { display: none; }
+.ferma .senza-script .solo-anteprima { display: none; }
+.ferma .senza-script .solo-ferma { display: block; }
+.ferma .senza-script .errore { display: block; max-width: 30em; margin: 0; font-size: 11px; line-height: 1.4; color: rgba(255, 241, 201, .45); }

@@ -197,6 +197,14 @@
     babbo.style.left = "auto";
     babbo.style.right = innerWidth < 700 ? "-14vw" : `max(-40px, calc(50% - ${b.width / 2 + 330}px))`;
     babbo.style.bottom = innerWidth < 700 ? "-10vh" : "-6vh";
+    if (innerWidth < 700) {
+      // sul telefono basso (iPhone SE) il cappello toccherebbe «Tocca il sigillo»: Babbo scende e si affaccia dal bordo,
+      // senza mai nascondere piu' di meta' di se'
+      const alto = babbo.offsetHeight || innerHeight * 0.4;
+      const libero = innerHeight - rett($(".invito-tocco")).bottom - 10;
+      const giu = entro(alto - libero, innerHeight * 0.1, alto * 0.55);
+      babbo.style.bottom = `${-Math.round(giu)}px`;
+    }
   }
   motori.then(() => {
     posaCopertina();
@@ -210,13 +218,42 @@
     }, 400);
   });
 
+  // la lettera non riesce a partire su questo telefono: il cartello dice come aprirla, con l'errore scritto piccolo
+  function fermaTutto(e) {
+    console.error(e);
+    const h = document.documentElement;
+    h.classList.remove("js");
+    h.classList.add("ferma");
+    const p = $("#fuori-errore");
+    if (p) p.textContent = `(${(e && e.message) || e})`;
+  }
+
   async function apriBusta() {
     if (stato.fase !== "busta") return;
     stato.fase = "apre";
     musica.sblocca(); // dentro il tocco: le regole dei browser sull'audio
-    $(".invito-tocco").classList.add("via");
-    await motori;
-    await Promise.race([musica.pronta, aspetta(2.5)]);
+    const tocco = $(".invito-tocco");
+    $("#sigillo").classList.add("premuto");
+    // dal telefono, col link, Lumii e la musica arrivano dalla rete: se non sono ancora qui la pagina lo dice, invece
+    // di lasciare il sigillo fermo (sembrerebbe rotto). Di solito sono gia' arrivati e la scritta non si vede.
+    let pronto = false;
+    const avviso = setTimeout(() => {
+      if (pronto) return;
+      tocco.textContent = "Un attimo: arriva Lumii";
+      tocco.classList.remove("via");
+    }, 300);
+    tocco.classList.add("via");
+    try {
+      await motori;
+    } catch (e) {
+      clearTimeout(avviso);
+      fermaTutto(e);
+      return;
+    }
+    await Promise.race([musica.pronta, aspetta(10)]);
+    pronto = true;
+    clearTimeout(avviso);
+    tocco.classList.add("via");
     musica.suona(0, { ciclo: [8, 24], giri: 2 });
     $("#suono").classList.add("visibile");
 
@@ -344,9 +381,27 @@
     const cs = getComputedStyle(carta);
     const disponibile = carta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
     const occupato = rett($(".virgola")).right - rett($(".ciao")).left;
-    if (!(occupato > 0)) return;
+    if (!(occupato > 0)) return adattaLettera();
     const k = entro((disponibile / (occupato / k0)) * 0.98, 0.5, 1);
     if (Math.abs(k - k0) > 0.005) salutoEl.style.setProperty("--k", k.toFixed(3));
+    adattaLettera(); // il saluto piu' piccolo lascia posto: la lettera si riallarga
+  }
+
+  // sullo schermo basso (iPhone SE, la finestra di WhatsApp) la lettera si stringe un poco (--s in stile.css), finche'
+  // la firma di Babbo sta 12 px sopra «Ci sarò», l'abbraccio e «Torna all'albero». Si misura, perche' la penna cambia
+  // da un telefono all'altro. Mai sotto i tre quarti.
+  function adattaLettera() {
+    const corpo = $(".corpo"), firma = $(".firma-babbo");
+    const sotto = [...carta.querySelectorAll(".risposta, .abbraccio, .torna")].filter((el) => !el.hidden && el.offsetParent);
+    carta.style.setProperty("--s", "1");
+    if (!sotto.length) return;
+    const tetto = Math.min(...sotto.map((el) => el.offsetTop)) - 12;
+    const fondo = () => corpo.offsetTop + firma.offsetTop + firma.offsetHeight;
+    let s = 1;
+    while (fondo() > tetto && s > 0.75) {
+      s = Math.round((s - 0.02) * 100) / 100;
+      carta.style.setProperty("--s", String(s));
+    }
   }
 
   // il nome: lettere, spazi, apostrofi e trattini; la prima di ogni parola maiuscola
@@ -398,6 +453,16 @@
   nomeInput.addEventListener("input", () => suNome(true));
   nomeInput.addEventListener("focus", () => campoNome.classList.add("scrive"));
   nomeInput.addEventListener("blur", () => campoNome.classList.remove("scrive"));
+  // sull'iPhone la tastiera, chiudendosi, puo' lasciare la pagina spostata di qualche punto: si rimette a posto
+  const aPosto = () => {
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  };
+  nomeInput.addEventListener("blur", () => setTimeout(aPosto, 80));
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", () => {
+      if (document.activeElement !== nomeInput) setTimeout(aPosto, 80);
+    });
+  }
   nomeInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -460,7 +525,7 @@
       else if (el.parentElement === carta) metti(aFermo(el));
       else metti(rett(el));
     }
-    for (const el of document.querySelectorAll("#suono, #ricomincia")) metti(rett(el));
+    for (const el of document.querySelectorAll("#suono, #ricomincia")) if (!el.hidden) metti(rett(el));
     return fuori;
   }
   function postoAngolo() {
@@ -622,7 +687,8 @@
       if (!premuto) return;
       premuto = false;
       if (caricaV < 1 && stato.fase === "chiede") {
-        $("#sottoCarica").textContent = "Ancora un attimo: tieni premuto fino al 100%";
+        // corto: sul telefono deve stare su una riga, come l'altro, o il blocco cresce e copre la firma di Babbo
+        $("#sottoCarica").textContent = "Quasi! Tieni premuto fino al 100%";
         vaiAllAngolo("saluta");
       }
     });
@@ -754,14 +820,31 @@
   // l'albero sta fra i testi in alto e la scheda, senza toccare ne' gli uni ne' l'altra: sullo schermo largo la scheda
   // sta a destra (la stessa condizione di stile.css) e l'albero si prende tutta l'altezza
   const SCHEDA_DI_LATO = matchMedia("(min-width: 1100px) and (min-height: 560px)");
+  // i testi per dove stanno a fermo (prima di comparire sono scesi di 12 px: il loro riquadro direbbe il falso); «aria»
+  // e' lo spazio per la stella sopra la punta
+  const spazioAlbero = (aria) => {
+    const t = $(".albero-testi");
+    const alto = Math.max(t.offsetTop + t.offsetHeight + aria, innerHeight * 0.2);
+    const basso = SCHEDA_DI_LATO.matches ? innerHeight - 34 : innerHeight - 16 - $("#scheda").offsetHeight - 22;
+    return { alto, libero: basso - alto };
+  };
+  // sullo schermo basso (iPhone SE, la finestra di WhatsApp) la scheda si stringe e, se non basta, va via la riga
+  // piccola sotto il numero (stile.css, #albero.stretta): l'albero resta intero e non tocca ne' i testi ne' la scheda
   const boxAlbero = () => {
-    const H = innerHeight, W = innerWidth;
-    const testi = rett($(".albero-testi"));
-    const alto = Math.max(testi.bottom + 46, H * 0.2);
-    const basso = SCHEDA_DI_LATO.matches ? H - 34 : H - 16 - $("#scheda").offsetHeight - 22;
-    const h = Math.max(150, Math.min(basso - alto, 460));
+    const scena = $("#albero");
+    scena.classList.remove("stretta", "strettissima");
+    let s = spazioAlbero(58);
+    if (!SCHEDA_DI_LATO.matches && s.libero < 190) {
+      scena.classList.add("stretta");
+      s = spazioAlbero(46);
+      if (s.libero < 160) {
+        scena.classList.add("strettissima");
+        s = spazioAlbero(40);
+      }
+    }
+    const h = Math.max(150, Math.min(s.libero, 460));
     const w = h * 0.78;
-    return { x: W / 2 - w / 2, y: alto, w, h };
+    return { x: innerWidth / 2 - w / 2, y: s.alto, w, h };
   };
 
   // Babbo Natale a sinistra dell'albero e della scheda, senza toccarli; sul telefono non c'e' posto: resta la copertina
@@ -853,6 +936,7 @@
     carta.style.visibility = "visible";
     carta.classList.add("rivista");
     $("#torna").hidden = false;
+    adattaLettera();
     luci.albero.stato = "spento";
     babbo.classList.remove("dentro");
     mostra("lettera");
@@ -882,6 +966,7 @@
     nota("La mappa si attiva con il luogo della festa ✦");
   });
   $("#suono").addEventListener("click", (e) => e.currentTarget.classList.toggle("muto", musica.alterna()));
+  $("#ricomincia").hidden = !PARAMETRI.has("prova"); // solo per le prove: sul telefono coprirebbe il logo della lettera
   $("#ricomincia").addEventListener("click", () => location.reload());
 
   window.__invito = { stato, musica, FESTA, get lumii() { return lumii; }, get luci() { return luci; } };

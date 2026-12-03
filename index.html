@@ -18,6 +18,34 @@
     <link rel="icon" type="image/png" href="assets/marca/saetta-oro.png" />
     <link rel="apple-touch-icon" href="assets/marca/saetta-oro.png" />
     <link rel="stylesheet" href="stile.css" />
+    <!-- la musica si scarica subito, insieme alla pagina: dal telefono, col link, e' pronta prima del primo tocco -->
+    <link rel="preload" href="assets/audio/natale.js" as="script" />
+    <script>
+      // Il cartello «apri dal link» (#fuori) sta nella pagina per chi non puo' farla partire: l'anteprima dei file
+      // sull'iPhone (WhatsApp, File, Mail) non fa girare gli script, e li' il sigillo resterebbe fermo. Qui, appena gli
+      // script girano, il cartello si toglie. Se la lettera non parte entro 12 secondi (un telefono che non ce la fa)
+      // torna, con l'errore scritto piccolo; se poi parte, si toglie di nuovo. Scritto alla vecchia maniera (var,
+      // function): deve girare anche dove il resto non gira.
+      (function () {
+        var h = document.documentElement, errori = [], dal = Date.now();
+        h.className += " js";
+        window.addEventListener("error", function (e) {
+          errori.push((e && e.message) || "errore");
+        });
+        var guarda = setInterval(function () {
+          if (window.__invito) {
+            h.className = h.className.replace(/\s*ferma\b/g, "");
+            if (!/\bjs\b/.test(h.className)) h.className += " js";
+            if (Date.now() - dal > 60000) clearInterval(guarda);
+            return;
+          }
+          if (Date.now() - dal < 12000) return;
+          if (/\bjs\b/.test(h.className)) h.className = h.className.replace(/\s*\bjs\b/g, "") + " ferma";
+          var p = document.getElementById("fuori-errore");
+          if (p && errori.length) p.textContent = "(" + errori[0] + ")";
+        }, 1000);
+      })();
+    </script>
     <!-- script normali (non moduli): l'invito deve partire anche aperto col doppio clic dal PC -->
     <script src="musica.js" defer></script>
     <script src="luci.js" defer></script>
@@ -25,13 +53,14 @@
     <script src="invito.js" defer></script>
   </head>
   <body>
-    <noscript>
-      <div class="senza-script">
-        <p class="occhiello">Christmas Party 2026</p>
-        <p class="titolo">Babbo Natale<br /><span class="oro">ti ha scritto.</span></p>
-        <p>La lettera prende vita con JavaScript attivo nel browser.</p>
-      </div>
-    </noscript>
+    <!-- il cartello per dove la pagina non puo' partire: lo toglie lo script in testa (v. sopra) -->
+    <div class="senza-script" id="fuori">
+      <p class="occhiello">Christmas Party 2026</p>
+      <p class="titolo">Babbo Natale<br /><span class="oro">ti ha scritto.</span></p>
+      <p class="spiega solo-anteprima">La lettera prende vita con JavaScript attivo nelle impostazioni del browser.</p>
+      <p class="spiega solo-ferma">La lettera si apre al meglio col telefono aggiornato all’ultima versione, oppure da un computer.</p>
+      <p class="errore" id="fuori-errore"></p>
+    </div>
     <canvas id="cielo" aria-hidden="true"></canvas>
 
     <main id="palco">
@@ -168,7 +197,8 @@
 
     <canvas id="luci" aria-hidden="true"></canvas>
     <button id="suono" class="suono" aria-label="Musica sì o no">♪</button>
-    <button id="ricomincia" class="ricomincia" title="Solo per la prova">↺ ricomincia</button>
+    <!-- solo per le prove: compare con ?prova nell'indirizzo (sul telefono coprirebbe il logo della lettera) -->
+    <button id="ricomincia" class="ricomincia" title="Solo per la prova" hidden>↺ ricomincia</button>
     <div class="nota" id="nota" role="status"></div>
   </body>
 </html>

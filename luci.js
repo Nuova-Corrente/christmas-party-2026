@@ -17,6 +17,115 @@ function tela2d(w, h) {
   return c;
 }
 
+// ── GLI EFFETTI DI ctx.filter, FATTI A MANO ───────────────────────────────────────────────────────────────────────
+// Safari, cioe' l'iPhone, ctx.filter non lo disegna: lo ignora senza dire niente. Il bagliore delle luci sarebbe
+// diventato una seconda saetta nitida, grande il doppio, e le scintille viola sarebbero rimaste d'oro. Qui gli stessi
+// effetti si calcolano sui pixel, una volta sola, uguali su ogni telefono e sul PC.
+
+// come ctx.filter = "blur(Npx)": una gaussiana con sigma N, sui colori premoltiplicati (come fa il browser)
+function sfocaComeCSS(sorgente, w, h, x, y, sw, sh, sigma) {
+  const c = tela2d(w, h);
+  const g = c.getContext("2d");
+  g.drawImage(sorgente, x, y, sw, sh);
+  let d = null;
+  try {
+    d = g.getImageData(0, 0, c.width, c.height);
+  } catch (e) {
+    // aperta dal PC come file (file://): l'immagine non lascia leggere i pixel. Li' il browser e' Chrome o Edge, che
+    // il filtro lo disegnano; il file unico e il sito i pixel li leggono sempre
+    g.clearRect(0, 0, c.width, c.height);
+    g.filter = `blur(${sigma}px)`;
+    g.drawImage(sorgente, x, y, sw, sh);
+    g.filter = "none";
+    return c;
+  }
+  const W = c.width, H = c.height, px = d.data;
+  const r = Math.ceil(sigma * 3);
+  const peso = new Float32Array(r * 2 + 1);
+  let somma = 0;
+  for (let i = -r; i <= r; i++) somma += peso[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma));
+  for (let i = 0; i < peso.length; i++) peso[i] /= somma;
+  const a = new Float32Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    const al = px[i * 4 + 3] / 255;
+    a[i * 4] = px[i * 4] * al;
+    a[i * 4 + 1] = px[i * 4 + 1] * al;
+    a[i * 4 + 2] = px[i * 4 + 2] * al;
+    a[i * 4 + 3] = px[i * 4 + 3];
+  }
+  const b = new Float32Array(W * H * 4);
+  const passa = (da, a_, lungo, corto, passo, salto) => {
+    for (let j = 0; j < corto; j++) {
+      for (let i = 0; i < lungo; i++) {
+        let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+        for (let k = -r; k <= r; k++) {
+          const q = i + k;
+          if (q < 0 || q >= lungo) continue;
+          const o = (j * salto + q * passo) * 4;
+          const p = peso[k + r];
+          s0 += da[o] * p; s1 += da[o + 1] * p; s2 += da[o + 2] * p; s3 += da[o + 3] * p;
+        }
+        const o = (j * salto + i * passo) * 4;
+        a_[o] = s0; a_[o + 1] = s1; a_[o + 2] = s2; a_[o + 3] = s3;
+      }
+    }
+  };
+  passa(a, b, W, H, 1, W); // in orizzontale
+  passa(b, a, H, W, W, 1); // in verticale
+  for (let i = 0; i < W * H; i++) {
+    const al = a[i * 4 + 3];
+    const k = al > 0 ? 255 / al : 0;
+    px[i * 4] = Math.round(a[i * 4] * k);
+    px[i * 4 + 1] = Math.round(a[i * 4 + 1] * k);
+    px[i * 4 + 2] = Math.round(a[i * 4 + 2] * k);
+    px[i * 4 + 3] = Math.round(al);
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+// come ctx.filter = "hue-rotate(Ggradi) saturate(S)": le due matrici di colore della specifica, in sRGB (misurato
+// uguale a Chrome entro 1/255 il 03/12/2026). Lo sprite di partenza e' disegnato col codice, quindi i pixel si leggono.
+function coloraComeCSS(sorgente, gradi, sat) {
+  const c = tela2d(sorgente.width, sorgente.height);
+  const g = c.getContext("2d");
+  g.drawImage(sorgente, 0, 0);
+  let d;
+  try {
+    d = g.getImageData(0, 0, c.width, c.height);
+  } catch (e) {
+    return sorgente;
+  }
+  const t = (gradi * Math.PI) / 180, co = Math.cos(t), si = Math.sin(t), s = sat;
+  const HR = [
+    [0.213 + co * 0.787 - si * 0.213, 0.715 - co * 0.715 - si * 0.715, 0.072 - co * 0.072 + si * 0.928],
+    [0.213 - co * 0.213 + si * 0.143, 0.715 + co * 0.285 + si * 0.14, 0.072 - co * 0.072 - si * 0.283],
+    [0.213 - co * 0.213 - si * 0.787, 0.715 - co * 0.715 + si * 0.715, 0.072 + co * 0.928 + si * 0.072],
+  ];
+  const SAT = [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
+  ];
+  const taglia = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  const px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const v0 = px[i] / 255, v1 = px[i + 1] / 255, v2 = px[i + 2] / 255;
+    const h0 = taglia(HR[0][0] * v0 + HR[0][1] * v1 + HR[0][2] * v2);
+    const h1 = taglia(HR[1][0] * v0 + HR[1][1] * v1 + HR[1][2] * v2);
+    const h2 = taglia(HR[2][0] * v0 + HR[2][1] * v1 + HR[2][2] * v2);
+    px[i] = Math.round(taglia(SAT[0][0] * h0 + SAT[0][1] * h1 + SAT[0][2] * h2) * 255);
+    px[i + 1] = Math.round(taglia(SAT[1][0] * h0 + SAT[1][1] * h1 + SAT[1][2] * h2) * 255);
+    px[i + 2] = Math.round(taglia(SAT[2][0] * h0 + SAT[2][1] * h1 + SAT[2][2] * h2) * 255);
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+// per la prova che li confronta con ctx.filter di Chrome (strumenti/prova-effetti.mjs)
+NC.effetti = { sfocaComeCSS, coloraComeCSS };
+
 // ── IL CIELO ──────────────────────────────────────────────────────────────────────────────────────────────────────
 NC.creaCielo = function creaCielo(tela) {
   const ctx = tela.getContext("2d", { alpha: false });
@@ -154,13 +263,8 @@ NC.creaLuci = function creaLuci(tela, saettaImg, logoImg) {
     g.fillStyle = gr;
     g.fillRect(0, 0, SA, SA * ar);
   }
-  const saettaAlone = tela2d(SA * 2, SA * 2 * ar);
-  {
-    const g = saettaAlone.getContext("2d");
-    g.filter = "blur(10px)";
-    g.drawImage(saettaOro, SA * 0.5, SA * ar * 0.5, SA, SA * ar);
-    g.filter = "none";
-  }
+  // il bagliore delle luci: la saetta d'oro sfocata come blur(10px), fatto a mano (v. sfocaComeCSS)
+  const saettaAlone = sfocaComeCSS(saettaOro, SA * 2, SA * 2 * ar, SA * 0.5, SA * ar * 0.5, SA, SA * ar, 10);
   const saettaSpenta = tela2d(SA, SA * ar);
   {
     const g = saettaSpenta.getContext("2d");
@@ -189,6 +293,8 @@ NC.creaLuci = function creaLuci(tela, saettaImg, logoImg) {
     g.closePath();
     g.fill();
   }
+  // la scintilla viola: i colori di hue-rotate(250deg) saturate(2), calcolati una volta qui (v. coloraComeCSS)
+  const scintillaViola = coloraComeCSS(scintilla, 250, 2);
 
   function misura() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -406,9 +512,7 @@ NC.creaLuci = function creaLuci(tela, saettaImg, logoImg) {
       if (p.tipo === "s") {
         const dd = p.dim * (1 - u * 0.5);
         ctx.globalAlpha = a;
-        if (p.viola) ctx.filter = "hue-rotate(250deg) saturate(2)";
-        ctx.drawImage(scintilla, p.x - dd / 2, p.y - dd / 2, dd, dd);
-        if (p.viola) ctx.filter = "none";
+        ctx.drawImage(p.viola ? scintillaViola : scintilla, p.x - dd / 2, p.y - dd / 2, dd, dd);
       } else if (p.tipo === "f") {
         const dd = p.dim;
         const hh = dd * ar;
