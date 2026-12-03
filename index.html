@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2a0509" />
+    <title>Babbo Natale ti ha scritto · Christmas Party 2026 · Nuova Corrente</title>
+    <meta name="description" content="Apri la lettera: dentro c’è un invito con il tuo nome." />
+    <meta property="og:title" content="Babbo Natale ti ha scritto ✦" />
+    <meta property="og:description" content="Apri la lettera: dentro c’è un invito con il tuo nome." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://nuova-corrente.github.io/christmas-party-2026/" />
+    <meta property="og:image" content="https://nuova-corrente.github.io/christmas-party-2026/anteprima.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/png" href="assets/marca/saetta-oro.png" />
+    <link rel="apple-touch-icon" href="assets/marca/saetta-oro.png" />
+    <link rel="stylesheet" href="stile.css" />
+    <!-- script normali (non moduli): l'invito deve partire anche aperto col doppio clic dal PC -->
+    <script src="musica.js" defer></script>
+    <script src="luci.js" defer></script>
+    <script src="lumii.js" defer></script>
+    <script src="invito.js" defer></script>
+  </head>
+  <body>
+    <noscript>
+      <div class="senza-script">
+        <p class="occhiello">Christmas Party 2026</p>
+        <p class="titolo">Babbo Natale<br /><span class="oro">ti ha scritto.</span></p>
+        <p>La lettera prende vita con JavaScript attivo nel browser.</p>
+      </div>
+    </noscript>
+    <canvas id="cielo" aria-hidden="true"></canvas>
+
+    <main id="palco">
+      <img id="babbo" src="assets/babbo.webp" alt="" aria-hidden="true" />
+
+      <!-- 1. LA BUSTA ------------------------------------------------------------------------------------------- -->
+      <section id="copertina" class="scena attiva">
+        <p class="occhiello">Dal Polo Nord, per te</p>
+        <h1 class="titolo">Babbo Natale<br /><span class="oro">ti ha scritto.</span></h1>
+        <div id="busta" class="busta" role="button" tabindex="0" aria-label="Apri la lettera: tocca il sigillo">
+          <div class="busta-dietro"></div>
+          <div class="busta-fodera"></div>
+          <div class="busta-lettera"></div>
+          <div class="busta-tasca"></div>
+          <div class="busta-aletta"></div>
+          <div id="sigillo" class="sigillo">
+            <span class="anello"></span>
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <defs>
+                <radialGradient id="cera" cx="38%" cy="32%" r="75%">
+                  <stop offset="0" stop-color="#ec3a49" />
+                  <stop offset=".5" stop-color="#ad1223" />
+                  <stop offset="1" stop-color="#5c0711" />
+                </radialGradient>
+                <radialGradient id="cera-bordo" cx="50%" cy="50%" r="50%">
+                  <stop offset=".64" stop-color="#5a0610" stop-opacity="0" />
+                  <stop offset=".74" stop-color="#4a050d" stop-opacity=".55" />
+                  <stop offset=".8" stop-color="#ff8f99" stop-opacity=".22" />
+                  <stop offset=".9" stop-color="#5a0610" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <path id="forma-cera" fill="url(#cera)" d="" />
+              <circle cx="100" cy="100" r="96" fill="url(#cera-bordo)" />
+              <ellipse cx="72" cy="56" rx="30" ry="11" fill="#fff" opacity=".2" transform="rotate(-32 72 56)" />
+            </svg>
+            <img src="assets/marca/saetta-oro.png" alt="" />
+          </div>
+        </div>
+        <p class="invito-tocco">Tocca il sigillo</p>
+      </section>
+
+      <!-- 2. LA LETTERA ----------------------------------------------------------------------------------------- -->
+      <section id="lettera" class="scena">
+        <article class="carta" id="carta">
+          <span class="piega-orizzontale"></span>
+          <header class="carta-testa">
+            <img src="assets/marca/logo-carta.png" alt="Nuova Corrente" class="carta-logo" />
+            <span class="carta-evento">Christmas Party 2026</span>
+          </header>
+
+          <div class="saluto">
+            <span class="ciao">Ciao</span>
+            <label class="campo-nome vuoto" id="campoNome">
+              <span class="nome-luce" id="nomeLuce" aria-hidden="true"></span><span class="cursore"></span>
+              <input id="nome" type="text" autocomplete="given-name" autocapitalize="words" maxlength="22" spellcheck="false" enterkeyhint="done" aria-label="Il tuo nome" />
+              <span class="riga-nome"></span>
+            </label><span class="virgola">,</span>
+          </div>
+
+          <div class="aiuto" id="aiuto">
+            <p>Scrivi il tuo nome: Lumii lo scrive in luce.</p>
+            <button id="firma" class="bottone-oro" disabled>Firma la lettera ✦</button>
+          </div>
+
+          <div class="corpo" id="corpo">
+            <p class="riga" data-b="25">quest’anno la mia slitta</p>
+            <p class="riga" data-b="26.5">va a corrente, e sulla lista</p>
+            <p class="riga" data-b="28">della festa c’è il tuo nome.</p>
+            <p class="riga" data-b="30">Ti aspettiamo al</p>
+            <h2 class="evento" data-b="32" data-colpo>Christmas<br />Party 2026</h2>
+            <p class="dove" data-b="35"><span class="icona">✦</span><span id="giorno" class="da-inserire">Giorno · Ora</span></p>
+            <p class="dove" data-b="36.5"><span class="icona">✦</span><span id="luogo" class="da-inserire">Luogo della festa</span></p>
+            <p class="riga chiusa" data-b="39">Porta il sorriso:</p>
+            <p class="riga" data-b="40.5">alla luce ci pensa Lumii.</p>
+            <p class="firma-babbo" data-b="43">Babbo Natale <span>&amp; Lumii</span></p>
+          </div>
+
+          <div class="risposta" id="risposta">
+            <button id="cisaro" class="bottone-carica" aria-label="Ci sarò: tieni premuto per confermare"><span class="riempi"></span><span class="testo">Ci sarò</span></button>
+            <p class="sotto" id="sottoCarica">Tieni premuto: Lumii carica la slitta</p>
+            <button id="lontano" class="bottone-testo">Festeggio da lontano</button>
+          </div>
+
+          <div class="abbraccio" id="abbraccio">
+            Ti mandiamo un abbraccio di luce.<br /><b>Buone feste!</b><br />
+            <button id="ripensa" class="bottone-testo">C’è sempre un posto per te: tocca qui</button>
+          </div>
+
+          <div class="timbro" aria-hidden="true">
+            <svg viewBox="0 0 200 200">
+              <defs>
+                <path id="giro-timbro" d="M100,100 m-71,0 a71,71 0 1,1 142,0 a71,71 0 1,1 -142,0" />
+                <filter id="inchiostro" x="-5%" y="-5%" width="110%" height="110%">
+                  <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="g" />
+                  <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.6" result="buchi" />
+                  <feComposite in="SourceGraphic" in2="buchi" operator="in" />
+                </filter>
+                <filter id="rosso"><feFlood flood-color="#b3122a" /><feComposite in2="SourceAlpha" operator="in" /></filter>
+              </defs>
+              <g filter="url(#inchiostro)">
+                <circle cx="100" cy="100" r="93" fill="none" stroke="#b3122a" stroke-width="6" />
+                <circle cx="100" cy="100" r="56" fill="none" stroke="#b3122a" stroke-width="3" />
+                <text font-family="NC Outfit" font-weight="900" font-size="18" fill="#b3122a" letter-spacing="2.2"><textPath href="#giro-timbro" textLength="438">CHRISTMAS PARTY 2026 ✦ CI SARÒ ✦ </textPath></text>
+                <image href="assets/marca/saetta.png" x="68" y="66" width="64" height="66" filter="url(#rosso)" />
+              </g>
+            </svg>
+          </div>
+          <button id="torna" class="bottone-testo torna" hidden>Torna all’albero</button>
+        </article>
+      </section>
+
+      <!-- 3. L'ALBERO ------------------------------------------------------------------------------------------- -->
+      <section id="albero" class="scena">
+        <div class="albero-testi">
+          <p class="occhiello">Christmas Party 2026</p>
+          <h2 class="titolo">La tua luce<br /><span class="oro">è accesa.</span></h2>
+          <p class="numero">Sei la luce n. <b id="numLuce">37</b> dell’albero della festa.</p>
+          <p class="stella-nota">Alla festa lo accendiamo tutto insieme.</p>
+        </div>
+        <div class="scheda" id="scheda">
+          <p class="scheda-evento">Christmas Party 2026</p>
+          <p class="scheda-riga"><span id="giorno2" class="da-inserire">Giorno · Ora</span></p>
+          <p class="scheda-riga"><span id="luogo2" class="da-inserire">Luogo della festa</span></p>
+          <div class="scheda-azioni">
+            <button class="bottone-vetro" id="calendario">Aggiungi al calendario</button>
+            <a class="bottone-vetro" id="mappa" href="#" target="_blank" rel="noopener">Come arrivare</a>
+          </div>
+          <button class="bottone-testo" id="rivedi">Rivedi la lettera</button>
+        </div>
+      </section>
+
+      <canvas id="lumii" aria-hidden="true"></canvas>
+    </main>
+
+    <canvas id="luci" aria-hidden="true"></canvas>
+    <button id="suono" class="suono" aria-label="Musica sì o no">♪</button>
+    <button id="ricomincia" class="ricomincia" title="Solo per la prova">↺ ricomincia</button>
+    <div class="nota" id="nota" role="status"></div>
+  </body>
+</html>
