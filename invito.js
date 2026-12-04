@@ -3,20 +3,24 @@
 // raggio dal dito -> la lettera di Babbo Natale si scrive da sola sul passo della musica -> «Ci sarò» (tenuto premuto:
 // Lumii carica la slitta) -> il timbro -> la lettera si piega nella saetta d'oro del logo e vola in alto a destra ->
 // l'albero della festa fatto delle saette di chi ha detto sì, con la sua luce in più.
-// Script classico: niente moduli e niente fetch(), cosi' la pagina parte anche aperta col doppio clic dal PC.
-// Prove in silenzio: index.html?muto   ·   Link personale, col nome gia' scritto da Lumii: index.html#n=Giulia
+// Script classico, niente moduli: la pagina parte anche aperta col doppio clic dal PC. La rete la usa solo la lettera
+// vera, quella che ha l'indirizzo del registro delle risposte (v. «IL REGISTRO DELLE RISPOSTE»).
+// Prove in silenzio: index.html?muto   ·   Prova col nome gia' scritto da Lumii: index.html#n=Giulia
+// Lettera vera: il link personale della Console, index.html#n=Giulia&i=<codice>   ·   v. LEGGIMI.md
 (function () {
   "use strict";
   const NC = window.NC;
 
-  // ── LA FESTA: da compilare quando l'azienda decide. null = resta il segnaposto «da inserire» ───────────────────────
+  // ── LA FESTA. Nella lettera di prova restano i segnaposto «da inserire» e i numeri d'esempio; nella lettera vera
+  // tutto arriva dal registro (la Console, «Inviti alla festa»), che lo riscrive qui ───────────────────────────────
   const FESTA = {
-    giorno: null, // es. "Venerdì 19 dicembre · ore 20:30"
+    titolo: null, // per il calendario: «Christmas Party 2026»
+    giorno: null, // es. "Venerdì 18 dicembre · ore 20:30"
     luogo: null, // es. "Nome del locale · Città"
-    mappa: null, // il link del locale su Google Maps
-    inizio: null, // per il calendario, es. "2026-12-19T20:30:00+01:00"
+    mappa: null, // il link del locale su Google Maps (solo https)
+    inizio: null, // per il calendario, es. "2026-12-18T20:30:00+01:00"
     fine: null,
-    posti: 90, // PROVA: quante persone sono invitate (la versione vera lo legge dal registro delle risposte)
+    posti: 90, // PROVA: quante persone sono invitate (la lettera vera lo legge dal registro)
     confermati: 36, // PROVA: quante hanno gia' detto «ci saro'»
   };
 
@@ -25,6 +29,13 @@
   const TOCCO = matchMedia("(pointer: coarse)").matches; // telefono o tablet: la tastiera arriva solo toccando la riga
 
   const $ = (s) => document.querySelector(s);
+  // un colpetto del telefono nei momenti che contano: il sigillo, la slitta che parte e quella carica. Lo fanno i
+  // telefoni Android; l'iPhone non lo concede alle pagine, e li' non succede niente
+  const vibra = (ms) => {
+    try {
+      if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) {}
+  };
   const aspetta = (s) => new Promise((r) => setTimeout(r, s * 1000));
   const rett = (el) => el.getBoundingClientRect();
   const centro = (el) => {
@@ -64,16 +75,30 @@
     $("#forma-cera").setAttribute("d", "M" + p.join(" L") + " Z");
   }
 
-  // ── i testi della festa ────────────────────────────────────────────────────────────────────────────────────────────
-  for (const [id, v] of [["#giorno", FESTA.giorno], ["#giorno2", FESTA.giorno], ["#luogo", FESTA.luogo], ["#luogo2", FESTA.luogo]]) {
-    if (v) {
+  // ── i testi della festa (di nuovo quando arrivano dal registro). Solo textContent: niente di cio' che arriva da
+  // fuori diventa HTML ─────────────────────────────────────────────────────────────────────────────────────────────
+  function mettiFesta() {
+    for (const [id, v] of [["#giorno", FESTA.giorno], ["#giorno2", FESTA.giorno], ["#luogo", FESTA.luogo], ["#luogo2", FESTA.luogo]]) {
+      if (!v) continue;
       $(id).textContent = v;
       $(id).classList.remove("da-inserire");
     }
+    // «Come arrivare» e' un link vero (si apre fuori dalla pagina anche dove window.open e' bloccato)
+    if (FESTA.mappa) $("#mappa").href = FESTA.mappa;
   }
-  // «Come arrivare» e' un link vero (si apre fuori dalla pagina anche dove window.open e' bloccato)
-  if (FESTA.mappa) $("#mappa").href = FESTA.mappa;
-  $("#aiuto p").textContent = TOCCO ? "Tocca la riga e scrivi il tuo nome: Lumii lo scrive in luce." : "Scrivi il tuo nome: Lumii lo scrive in luce.";
+  mettiFesta();
+  // l'aiuto sotto il saluto: col link personale dice che il nome l'ha scritto Lumii; appena chi legge lo cambia, torna
+  // a dire come si scrive (posaAiuto lo rimette al suo posto, perche' puo' cambiare di una riga)
+  const AIUTO = TOCCO ? "Tocca la riga e scrivi il tuo nome: Lumii lo scrive in luce." : "Scrivi il tuo nome: Lumii lo scrive in luce.";
+  let scriveChi = ""; // "lumii" quando il nome l'ha scritto lei dal link, "tu" appena chi legge ci mette mano
+  let daScrivere = ""; // il nome del link mentre Lumii lo sta ancora scrivendo
+  function testoAiuto(t) {
+    const p = $("#aiuto p");
+    if (p.textContent === t) return;
+    p.textContent = t;
+    if (stato.fase === "nome") posaAiuto();
+  }
+  testoAiuto(AIUTO);
 
   // il palco non scorre mai (un campo che prende il fuoco non deve spostare la lettera)
   palco.addEventListener("scroll", () => {
@@ -158,9 +183,18 @@
       cielo.misura();
       luci.misura();
       if (stato.scena === "copertina") posaCopertina();
+      vestiSuono();
+      // il telefono girato e rigirato (o la finestra cambiata): ognuno torna al suo posto per le misure nuove
       if (stato.scena === "lettera") {
         adattaSaluto();
+        if (carta.classList.contains("timbrata")) posaTimbro();
         if (stato.fase === "nome") posaAiuto();
+        else if (stato.fase === "chiede" || stato.fase === "invia" || carta.classList.contains("rivista") || (stato.fase === "scrive" && !carta.classList.contains("timbrata"))) vaiAllAngolo(false);
+      }
+      if (stato.scena === "albero" && luci.albero && luci.albero.cima) {
+        babboAllAlbero();
+        lumiiAccantoAllAlbero(boxAlbero());
+        posaEtichetta();
       }
     }, 120);
   });
@@ -170,15 +204,28 @@
     void palco.offsetWidth;
     palco.classList.add("scossa");
   }
-  function nota(testo) {
+  // un avviso in basso; quelli lunghi restano di piu', per essere letti con calma
+  function nota(testo, secondi) {
     notaEl.textContent = testo;
+    // sull'albero del telefono la scheda sta in basso: l'avviso compare appena sopra, non sopra i suoi bottoni
+    const sopra = stato.scena === "albero" && !SCHEDA_DI_LATO.matches;
+    notaEl.classList.toggle("sopra", sopra);
+    notaEl.style.bottom = sopra ? `${Math.round(innerHeight - rett($("#scheda")).top + 12)}px` : "";
     notaEl.classList.add("su");
     clearTimeout(nota.t);
-    nota.t = setTimeout(() => notaEl.classList.remove("su"), 2600);
+    nota.t = setTimeout(() => notaEl.classList.remove("su"), (secondi || 2.6) * 1000);
   }
   function mostra(scena) {
     for (const s of document.querySelectorAll(".scena")) s.classList.toggle("attiva", s.id === scena);
     stato.scena = scena;
+    vestiSuono();
+  }
+  // sul telefono il tasto della musica cade sull'angolo della lettera: li' si veste di carta, col bordo d'oro (scuro,
+  // sulla carta chiara, sembrava una macchia); sul velluto, e sulla lettera del computer che non tocca, resta com'e'
+  function vestiSuono() {
+    const b = $("#suono");
+    const s = rett(b), c = rett(carta);
+    b.classList.toggle("su-carta", stato.scena === "lettera" && s.left < c.right && s.right > c.left && s.top < c.bottom && s.bottom > c.top);
   }
   function salva(dati) {
     try {
@@ -186,22 +233,255 @@
     } catch (e) {}
   }
 
+  // ── IL REGISTRO DELLE RISPOSTE: il middleware di Nuova Corrente (Console, sezione «Inviti alla festa») ────────────
+  // Tre modi. PROVA: la pagina non ha l'indirizzo del registro (il file unico da mandare in visione, il sito prima
+  // della festa): numeri d'esempio, nessuna chiamata. VERA: l'indirizzo c'e' e chi apre ha il suo link personale
+  // (#n=Nome&i=<codice>): la lettera legge il suo invito (il nome, la festa, i numeri dell'albero), manda la sua
+  // risposta e l'albero si aggiorna da solo. SENZA INVITO: l'indirizzo c'e' ma il link personale no (il link per
+  // tutti, passato di mano in mano): la busta resta chiusa e dice di aprire il proprio link. Niente albero finto, e
+  // niente risposta che sembra arrivata e non e' arrivata.
+  // L'indirizzo lo scrive nella pagina prepara-sito.mjs (INVITO_API); dal link non arriva mai: un link non deve poter
+  // far parlare la lettera con un altro server. Il codice viaggia solo nel corpo delle richieste, mai nell'indirizzo.
+  const API_SCRITTA = (($('meta[name="invito-api"]') || {}).content || "").trim().replace(/\/+$/, "");
+  const API =
+    /^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9._~-]+)*\/inviti\/[a-z0-9-]{3,60}$/.test(API_SCRITTA) ||
+    /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/inviti\/[a-z0-9-]{3,60}$/.test(API_SCRITTA) // il banco di prova sul PC
+      ? API_SCRITTA
+      : "";
+  if (API_SCRITTA && !API) console.error("invito-api non valido: la busta resta chiusa");
+  const RE_CODICE = /^[a-km-np-z2-9]{10}\.[A-Za-z0-9_-]{22}$/;
+  const CHIAVE_LINK = "invito-cp2026-link";
+  const registro = {
+    modo: API_SCRITTA ? "senza" : "prova", // prova | vera | senza
+    // attesa (la prima lettura non e' ancora tornata) | pronto | assente (nessun link) | respinto (un link che il
+    // registro non riconosce) | chiusa (la porta del registro spenta)
+    stato: API_SCRITTA ? "assente" : "",
+    codice: "",
+    fine: null, // la fine della festa, ricordata: dopo la festa la busta ringrazia invece di chiedere il link
+    dati: null, // l'ultima lettura: nome, risposta, luce, festa, albero
+    chiuse: false, // le risposte chiuse (dalla Console, o finita la festa)
+    pronto: Promise.resolve(),
+  };
+  let giaAcceso = false; // chi riapre la lettera dopo aver detto si': il bottone e' gia' carico
+  function ricordato() {
+    try {
+      const r = JSON.parse(localStorage.getItem(CHIAVE_LINK) || "null");
+      return r && r.api === API ? r : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  // il codice resta nel telefono (la lettera si riapre anche dall'indirizzo nudo) e sparisce dalla barra degli
+  // indirizzi: chi copia l'indirizzo e lo gira non gira il proprio invito. Se il telefono non lo tiene (navigazione
+  // privata) il link resta com'e': ricaricando, la lettera deve aprirsi ancora
+  function ricorda() {
+    try {
+      localStorage.setItem(CHIAVE_LINK, JSON.stringify({ api: API, i: registro.codice, fine: registro.fine }));
+      const r = ricordato();
+      if (registro.codice && r && r.i === registro.codice && location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+    } catch (e) {}
+  }
+
+  // una chiamata al registro: POST col corpo in text/plain (il browser non fa la domanda preliminare), senza cookie,
+  // senza referrer, mai dalla cache, al massimo nove secondi
+  async function chiama(dove, corpo) {
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const tempo = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+    try {
+      const r = await fetch(`${API}/${dove}`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify(corpo),
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        signal: ctl ? ctl.signal : undefined,
+      });
+      let dati = null;
+      try {
+        dati = await r.json();
+      } catch (e) {}
+      const d = dati && dati.detail;
+      return { http: r.status, dati, codice: d && typeof d === "object" ? String(d.code || "") : "" };
+    } catch (e) {
+      return { http: 0, dati: null, codice: "" }; // la rete, o nove secondi senza risposta
+    } finally {
+      clearTimeout(tempo);
+    }
+  }
+
+  // la risposta del registro, guardata pezzo per pezzo: si usa solo cio' che ha la forma giusta
+  const soloTesto = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const soloIntero = (v) => (typeof v === "number" && isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  const soloIstante = (v) => (typeof v === "string" && !isNaN(Date.parse(v)) ? v : null);
+  function leggibile(d) {
+    if (!d || typeof d !== "object" || !d.festa || typeof d.festa !== "object" || !d.albero || typeof d.albero !== "object") return null;
+    const f = d.festa;
+    const mappa = soloTesto(f.mappa_url, 500);
+    return {
+      nome: soloTesto(d.nome, 120),
+      risposta: d.risposta === "si" || d.risposta === "lontano" ? d.risposta : null,
+      luce: soloIntero(d.luce) || null,
+      festa: {
+        titolo: soloTesto(f.titolo, 80),
+        giorno: soloTesto(f.giorno, 80),
+        luogo: soloTesto(f.luogo, 120),
+        mappa: /^https:\/\/\S+$/.test(mappa) ? mappa : "",
+        inizio: soloIstante(f.inizio),
+        fine: soloIstante(f.fine),
+        aperte: f.risposte_aperte === true,
+      },
+      albero: { posti: soloIntero(d.albero.posti), confermati: soloIntero(d.albero.confermati) },
+    };
+  }
+
+  // il giorno con l'ora d'inizio, come si legge in Italia: «Venerdì 18 dicembre · ore 20:30» (l'ora di Roma). Se in
+  // Console il giorno non c'e' lo si ricava dall'inizio; se dice gia' l'ora, l'ora non si ripete
+  function giornoEOra(f) {
+    const roma = (opz) => {
+      try {
+        return new Date(f.inizio).toLocaleString("it-IT", Object.assign({ timeZone: "Europe/Rome" }, opz));
+      } catch (e) {
+        return "";
+      }
+    };
+    let giorno = f.giorno;
+    if (!giorno && f.inizio) {
+      const g = roma({ weekday: "long", day: "numeric", month: "long" });
+      giorno = g ? g.charAt(0).toLocaleUpperCase("it") + g.slice(1) : "";
+    }
+    if (!giorno) return "";
+    const ora = f.inizio && !/\d{1,2}[:.]\d{2}|\bore\b/i.test(giorno) ? roma({ hour: "2-digit", minute: "2-digit" }) : "";
+    return ora ? `${giorno} · ore ${ora}` : giorno;
+  }
+
+  // l'invito letto (o la risposta presa): la festa nei suoi posti, la fine ricordata, la domanda come la sa il registro
+  function accogli(grezzo) {
+    const d = leggibile(grezzo);
+    if (!d) return false;
+    registro.dati = d;
+    registro.stato = "pronto";
+    registro.chiuse = !d.festa.aperte;
+    FESTA.titolo = d.festa.titolo || null;
+    FESTA.giorno = giornoEOra(d.festa) || null;
+    FESTA.luogo = d.festa.luogo || null;
+    FESTA.mappa = d.festa.mappa || null;
+    FESTA.inizio = d.festa.inizio;
+    FESTA.fine = d.festa.fine;
+    mettiFesta();
+    if (stato.scena === "lettera") adattaSaluto(); // un luogo lungo va a capo: la lettera si riadatta
+    if (d.festa.fine !== registro.fine) {
+      registro.fine = d.festa.fine;
+      ricorda();
+    }
+    // chi sta tenendo premuto «Ci sarò» non perde la carica: la domanda si rifa' quando stacca il dito
+    if (stato.fase === "chiede") {
+      if (premuto || autoCarica) daRifare = true;
+      else preparaRisposta();
+    }
+    return true;
+  }
+
+  // la prima lettura dell'invito: col registro affollato o senza rete si riprova con calma (2, 4, 8… fino a 30
+  // secondi); un link che il registro non riconosce non si riprova, e nemmeno una richiesta che non legge (400: la
+  // lettera si apre col nome del link, e la risposta ci riprova)
+  async function leggiInvito() {
+    for (let giro = 0; giro < 24; giro++) {
+      const r = await chiama("invito", { invito: registro.codice });
+      if (r.http === 200 && accogli(r.dati)) return;
+      if (r.http === 404) return respingi(r.codice);
+      if (r.http === 400 || r.http === 413) return;
+      await aspetta(Math.min(30, 2 ** (giro + 1)) * (0.8 + Math.random() * 0.4));
+    }
+  }
+
+  // il registro non apre questo invito (404, sempre uguale: un link rifatto, un link storto, la festa passata da una
+  // settimana): il codice si dimentica. A porta spenta (l'interruttore del registro) il codice resta, per quando si
+  // riaccende
+  function respingi(codice) {
+    if (codice === "inviti_festa_disabled") registro.stato = "chiusa";
+    else {
+      registro.stato = "respinto";
+      registro.codice = "";
+      ricorda();
+    }
+    senzaInvito();
+  }
+
+  // che cosa dice la busta quando resta chiusa: in breve sotto il sigillo, per intero nell'avviso in basso
+  function perche() {
+    if (registro.stato === "chiusa") return ["Le risposte sono chiuse", "Grazie di cuore: le risposte per la festa sono chiuse ✦"];
+    if (registro.stato === "respinto" && registro.fine && Date.now() > Date.parse(registro.fine)) return ["Grazie della tua luce", "Grazie di cuore: è stata una festa piena di luce ✦"];
+    if (registro.stato === "respinto") return ["Serve il tuo link nuovo", "Per aprire la lettera serve il tuo link nuovo: chiedilo a chi ti ha invitato ✦"];
+    return ["Si apre dal tuo link personale", "La lettera si apre dal link personale che hai ricevuto: Lumii ti aspetta lì ✦"];
+  }
+  // la scritta sotto la busta. Quando cambia (le frasi della lettera vera senza invito sono piu' lunghe di «Tocca il
+  // sigillo») Lumii si risistema per non coprirla
+  function scrittaCopertina(testo) {
+    const t = $(".invito-tocco");
+    t.textContent = testo;
+    t.classList.remove("via");
+    if (lumii && stato.scena === "copertina") posaCopertina();
+  }
+  function senzaInvito() {
+    const [breve, lungo] = perche();
+    $("#busta").setAttribute("aria-label", lungo);
+    if (stato.scena === "copertina") {
+      $("#sigillo").classList.remove("premuto");
+      scrittaCopertina(breve);
+    }
+    if (stato.fase === "chiede") preparaRisposta();
+  }
+  function bustaChiusa() {
+    senzaInvito();
+    nota(perche()[1], 6);
+    if (lumii) lumii.metti("saluta");
+  }
+
+  if (API) {
+    const r = ricordato();
+    const dalLink = (DAL_LINK.get("i") || "").trim();
+    registro.fine = (r && r.fine) || null;
+    registro.codice = RE_CODICE.test(dalLink) ? dalLink : r && RE_CODICE.test(r.i || "") ? r.i : "";
+    if (registro.codice) {
+      registro.modo = "vera";
+      registro.stato = "attesa";
+      ricorda();
+      registro.pronto = leggiInvito();
+    }
+  }
+  if (registro.modo === "senza") senzaInvito();
+
   // ── 1. LA COPERTINA ───────────────────────────────────────────────────────────────────────────────────────────────
   function posaCopertina() {
     const b = rett($("#busta"));
     const h = ALTEZZA.copertina();
     altezzaLumii(h);
-    // Lumii accanto alla busta, in basso a sinistra del sigillo, che saluta
-    lumii.vai(b.left + b.width * 0.1, b.bottom - h * 0.1, false);
+    // Lumii accanto alla busta, in basso a sinistra del sigillo, che saluta. Se la scritta sotto la busta arriva fin
+    // sotto la sua mano (una frase piu' lunga di «Tocca il sigillo», un telefono piccolo) Lumii sale quanto basta perche'
+    // i piedi restino sopra la scritta anche mentre galleggia
+    const x = b.left + b.width * 0.1;
+    let y = b.bottom - h * 0.1;
+    const t = rett($(".invito-tocco"));
+    if (t.left < x + h * LARGO * 0.34) y = Math.min(y, t.top - 8 - h / 2);
+    lumii.vai(x, y, false);
     // Babbo Natale in basso a destra che saluta, mezzo dentro lo schermo
     babbo.style.left = "auto";
     babbo.style.right = innerWidth < 700 ? "-14vw" : `max(-40px, calc(50% - ${b.width / 2 + 330}px))`;
     babbo.style.bottom = innerWidth < 700 ? "-10vh" : "-6vh";
+    babbo.style.height = "";
     if (innerWidth < 700) {
       // sul telefono basso (iPhone SE) il cappello toccherebbe «Tocca il sigillo»: Babbo scende e si affaccia dal bordo,
-      // senza mai nascondere piu' di meta' di se'
-      const alto = babbo.offsetHeight || innerHeight * 0.4;
+      // senza mai nascondere piu' di meta' di se'. Sul piu' basso (320x480) non basta: Babbo si fa piu' piccolo quanto
+      // serve perche' il cappello resti 10 px sotto la scritta (mai sotto i 150 px)
+      let alto = babbo.offsetHeight || innerHeight * 0.4;
       const libero = innerHeight - rett($(".invito-tocco")).bottom - 10;
+      if (alto - libero > alto * 0.55) {
+        alto = Math.max(150, Math.floor(libero / 0.45));
+        babbo.style.height = `${alto}px`;
+      }
       const giu = entro(alto - libero, innerHeight * 0.1, alto * 0.55);
       babbo.style.bottom = `${-Math.round(giu)}px`;
     }
@@ -230,17 +510,18 @@
 
   async function apriBusta() {
     if (stato.fase !== "busta") return;
+    // senza il suo link personale la busta resta chiusa, e dice perche'
+    if (registro.modo === "senza" || registro.stato === "respinto" || registro.stato === "chiusa") return bustaChiusa();
     stato.fase = "apre";
     musica.sblocca(); // dentro il tocco: le regole dei browser sull'audio
+    vibra(12);
     const tocco = $(".invito-tocco");
     $("#sigillo").classList.add("premuto");
     // dal telefono, col link, Lumii e la musica arrivano dalla rete: se non sono ancora qui la pagina lo dice, invece
     // di lasciare il sigillo fermo (sembrerebbe rotto). Di solito sono gia' arrivati e la scritta non si vede.
     let pronto = false;
     const avviso = setTimeout(() => {
-      if (pronto) return;
-      tocco.textContent = "Un attimo: arriva Lumii";
-      tocco.classList.remove("via");
+      if (!pronto) scrittaCopertina(lumii ? "Un attimo: arriva la lettera" : "Un attimo: arriva Lumii");
     }, 300);
     tocco.classList.add("via");
     try {
@@ -250,9 +531,15 @@
       fermaTutto(e);
       return;
     }
-    await Promise.race([musica.pronta, aspetta(10)]);
+    // la lettera vera aspetta anche il suo invito (di solito e' gia' arrivato): al massimo sei secondi, poi si apre col
+    // nome del link e il resto arriva quando il registro risponde
+    await Promise.all([Promise.race([musica.pronta, aspetta(10)]), Promise.race([registro.pronto, aspetta(6)])]);
     pronto = true;
     clearTimeout(avviso);
+    if (registro.stato === "respinto" || registro.stato === "chiusa") {
+      stato.fase = "busta";
+      return bustaChiusa();
+    }
     tocco.classList.add("via");
     musica.suona(0, { ciclo: [8, 24], giri: 2 });
     $("#suono").classList.add("visibile");
@@ -351,15 +638,23 @@
     altezzaLumii(ALTEZZA.scrive());
     posaAiuto();
     ognuno.add(seguiCursore);
-    // un nome gia' nel link personale (#n=Giulia): Lumii lo scrive da sola, poi la firma resta a chi la riceve
-    const daLink = pulisci(DAL_LINK.get("n") || PARAMETRI.get("n") || "");
+    // un nome gia' nel link personale (#n=Giulia): Lumii lo scrive da sola, poi la firma resta a chi la riceve. Nella
+    // lettera vera e' il nome scritto in Console (il registro); se il registro tarda, quello del link
+    const daLink = pulisci((registro.dati && registro.dati.nome) || DAL_LINK.get("n") || (registro.modo === "prova" ? PARAMETRI.get("n") : "") || "");
     if (daLink) {
+      daScrivere = daLink;
+      testoAiuto("Lumii scrive il tuo nome in luce…");
       await aspetta(0.6);
       for (const ch of daLink) {
-        if (stato.fase !== "nome") break;
+        if (stato.fase !== "nome" || scriveChi === "tu") break;
         nomeInput.value += ch;
         suNome(true);
         await aspetta(0.13);
+      }
+      daScrivere = "";
+      if (scriveChi !== "tu") {
+        scriveChi = "lumii";
+        testoAiuto("Ecco il tuo nome, scritto in luce da Lumii\u00a0✦");
       }
     } else if (!TOCCO) {
       nomeInput.focus({ preventScroll: true });
@@ -386,28 +681,54 @@
     if (Math.abs(k - k0) > 0.005) salutoEl.style.setProperty("--k", k.toFixed(3));
     adattaLettera(); // il saluto piu' piccolo lascia posto: la lettera si riallarga
   }
+  // la penna cambia misura in un quarto di secondo (stile.css): misurata a meta' strada sbaglierebbe di poco, quindi a
+  // misura ferma si ricontrolla (al secondo giro non cambia piu' niente)
+  salutoEl.addEventListener("transitionend", (e) => {
+    if (e.target === salutoEl && e.propertyName === "font-size" && stato.scena === "lettera") adattaSaluto();
+  });
 
   // sullo schermo basso (iPhone SE, la finestra di WhatsApp) la lettera si stringe un poco (--s in stile.css), finche'
   // la firma di Babbo sta 12 px sopra «Ci sarò», l'abbraccio e «Torna all'albero». Si misura, perche' la penna cambia
-  // da un telefono all'altro. Mai sotto i tre quarti.
+  // da un telefono all'altro. Fino ai tre quarti; se non basta (320x480, o la lettera vera con giorno, luogo e la riga
+  // di chi tiene la risposta su uno schermo piccolo) i bottoni si fanno compatti (.compatta in stile.css) e la lettera
+  // riparte da intera, fino a due terzi
   function adattaLettera() {
     const corpo = $(".corpo"), firma = $(".firma-babbo");
     const sotto = [...carta.querySelectorAll(".risposta, .abbraccio, .torna")].filter((el) => !el.hidden && el.offsetParent);
     carta.style.setProperty("--s", "1");
+    carta.classList.remove("compatta");
     if (!sotto.length) return;
-    const tetto = Math.min(...sotto.map((el) => el.offsetTop)) - 12;
+    const tetto = () => Math.min(...sotto.map((el) => el.offsetTop)) - 12;
     const fondo = () => corpo.offsetTop + firma.offsetTop + firma.offsetHeight;
-    let s = 1;
-    while (fondo() > tetto && s > 0.75) {
-      s = Math.round((s - 0.02) * 100) / 100;
-      carta.style.setProperty("--s", String(s));
-    }
+    const stringi = (minimo) => {
+      let s = 1;
+      carta.style.setProperty("--s", "1");
+      while (fondo() > tetto() && s > minimo) {
+        s = Math.round((s - 0.02) * 100) / 100;
+        carta.style.setProperty("--s", String(s));
+      }
+    };
+    stringi(0.75);
+    if (fondo() <= tetto()) return;
+    carta.classList.add("compatta");
+    stringi(0.67);
   }
 
-  // il nome: lettere, spazi, apostrofi e trattini; la prima di ogni parola maiuscola
+  // il nome: lettere, spazi, apostrofi e trattini; la prima di ogni parola maiuscola. Al massimo 22 caratteri (quanti
+  // ne prende la riga): un nome piu' lungo, dal link, perde le parole in fondo, mai un pezzo di parola
+  // («Maria Francesca D'Annunzio» -> «Maria Francesca»)
+  const MAX_NOME = 22;
   function pulisci(v) {
     let s = (v || "").normalize("NFC").replace(/[^\p{L}\s'’\-.]/gu, "").replace(/\s+/g, " ").replace(/^\s+/, "");
-    s = s.replace(/'/g, "’").slice(0, 22);
+    s = s.replace(/'/g, "’");
+    if (s.length > MAX_NOME) {
+      let corto = "";
+      for (const p of s.trim().split(" ")) {
+        if ((corto ? corto.length + 1 : 0) + p.length > MAX_NOME) break;
+        corto = corto ? `${corto} ${p}` : p;
+      }
+      s = corto || s.slice(0, MAX_NOME);
+    }
     return s.replace(/(^|[\s’\-])(\p{L})/gu, (m, p, l) => p + l.toLocaleUpperCase("it"));
   }
 
@@ -450,7 +771,13 @@
     if (!anima) s.style.animation = "none";
     return s;
   }
-  nomeInput.addEventListener("input", () => suNome(true));
+  nomeInput.addEventListener("input", () => {
+    if (scriveChi !== "tu") {
+      scriveChi = "tu";
+      testoAiuto(AIUTO);
+    }
+    suNome(true);
+  });
   nomeInput.addEventListener("focus", () => campoNome.classList.add("scrive"));
   nomeInput.addEventListener("blur", () => campoNome.classList.remove("scrive"));
   // sull'iPhone la tastiera, chiudendosi, puo' lasciare la pagina spostata di qualche punto: si rimette a posto
@@ -528,6 +855,50 @@
     for (const el of document.querySelectorAll("#suono, #ricomincia")) if (!el.hidden) metti(rett(el));
     return fuori;
   }
+  // il timbro «Ci sarò» sta sul lato destro della lettera, dove non copre parole: al posto di sempre (in basso, verso la
+  // firma) se li' e' libero, altrimenti nel posto libero piu' vicino (sull'iPhone piccolo copriva «& Lumii» e la fine
+  // di «…ci pensa Lumii.»). Si misura riga per riga, perche' penna e misura della lettera cambiano col telefono
+  function posaTimbro() {
+    const tb = $(".timbro");
+    tb.style.top = "";
+    tb.style.bottom = "";
+    const lato = tb.offsetWidth;
+    if (!lato) return;
+    const rc = rett(carta);
+    const x0 = rc.left + tb.offsetLeft;
+    const solito = tb.offsetTop;
+    const righe = [];
+    for (const el of carta.querySelectorAll(".carta-testa > *, .saluto, .corpo > *")) {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      for (const q of r.getClientRects()) if (q.width > 1 && q.height > 1) righe.push(q);
+    }
+    // fra la testata e il fondo della lettera, sopra «Torna all'albero» quando c'e'
+    const testa = $(".carta-testa");
+    const da = testa.offsetTop + testa.offsetHeight + 4;
+    let a = carta.clientHeight - lato - 8;
+    const torna = $("#torna");
+    if (!torna.hidden && torna.offsetParent) a = Math.min(a, torna.offsetTop - lato - 4);
+    // il disegno e' un cerchio: conta il quadrato poco dentro il riquadro
+    const copre = (top) => {
+      const l = x0 + lato * 0.12, r = x0 + lato * 0.88, t = rc.top + top + lato * 0.12, b = rc.top + top + lato * 0.88;
+      let area = 0;
+      for (const q of righe) {
+        const x = Math.min(r, q.right) - Math.max(l, q.left), y = Math.min(b, q.bottom) - Math.max(t, q.top);
+        if (x > 0 && y > 0) area += x * y;
+      }
+      return area;
+    };
+    const posti = [];
+    for (let top = Math.round(da); top <= a; top += 2) posti.push({ top, area: copre(top) });
+    if (!posti.length) return;
+    const minima = Math.min(...posti.map((p) => p.area));
+    const meglio = posti.filter((p) => p.area <= minima + 4).sort((p, q) => Math.abs(p.top - solito) - Math.abs(q.top - solito))[0];
+    if (Math.abs(meglio.top - solito) > 1) {
+      tb.style.top = `${meglio.top}px`;
+      tb.style.bottom = "auto";
+    }
+  }
   function postoAngolo() {
     const rc = rett(carta);
     const h0 = ALTEZZA.angolo();
@@ -553,15 +924,23 @@
     }
     return meglio || { x: rc.right - h0 * LARGO * 0.5, y: rc.top + h0 * 0.5, h: h0 };
   }
+  // posa false: Lumii cambia solo posto (dopo il telefono girato), e continua quello che stava facendo
   function vaiAllAngolo(posa) {
     const p = postoAngolo();
     altezzaLumii(p.h);
-    lumii.metti(posa || "saluta");
+    if (posa !== false) lumii.metti(posa || "saluta");
     lumii.vai(p.x, p.y);
   }
 
   async function firmaLettera() {
     if (stato.fase !== "nome" || firmaBtn.disabled) return;
+    // «Firma» toccato mentre Lumii scrive ancora il nome del link: il nome si completa subito (il lampo che segue lo fa
+    // brillare tutto), mai una lettera firmata con mezzo nome
+    if (daScrivere && scriveChi !== "tu" && nomeInput.value !== daScrivere) {
+      nomeInput.value = daScrivere;
+      suNome(false);
+    }
+    daScrivere = "";
     stato.fase = "firma";
     ognuno.delete(seguiCursore);
     nomeInput.blur();
@@ -639,6 +1018,7 @@
     await Promise.all(lavori);
     await alBattito(48);
     stato.fase = "chiede";
+    preparaRisposta();
     carta.classList.add("chiede");
     setTimeout(() => {
       if (stato.fase === "chiede") vaiAllAngolo("saluta");
@@ -649,14 +1029,23 @@
   let caricaV = 0;
   let premuto = false;
   let autoCarica = false;
+  let daRifare = false; // l'invito arrivato dal registro mentre si teneva premuto: la domanda si rifa' dopo
   const DURATA_CARICA = 1.15;
+  const SOTTO = "Tieni premuto: Lumii carica la slitta";
   function caricaGiro(dt) {
     if (stato.fase !== "chiede") return;
+    const testo = cisaro.querySelector(".testo");
+    if (giaAcceso) {
+      // chi aveva gia' detto si': il bottone e' gia' carico, basta un tocco per tornare alla sua luce
+      cisaro.style.setProperty("--carica", "1");
+      cisaro.classList.add("carica");
+      testo.textContent = "Ci sarò ✦";
+      return;
+    }
     if (premuto || autoCarica) caricaV = Math.min(1, caricaV + dt / DURATA_CARICA);
     else caricaV = Math.max(0, caricaV - dt * 2.5);
     cisaro.style.setProperty("--carica", caricaV.toFixed(3));
     cisaro.classList.toggle("carica", caricaV > 0.5);
-    const testo = cisaro.querySelector(".testo");
     testo.textContent = caricaV > 0 && caricaV < 1 ? `Carico la slitta ${Math.round(caricaV * 100)}%` : "Ci sarò";
     const r = rett(cisaro);
     if (caricaV > 0 && caricaV < 1) {
@@ -664,14 +1053,15 @@
       luci.scintille(x, r.top + r.height / 2, 3, { vel: [30, 140], vita: [0.3, 0.6], dim: [5, 11], g: -20 });
       if (premuto || autoCarica) lumii.vaiConIlDito(Math.max(r.left + 20, x), r.top + r.height * 0.55);
     }
-    if (caricaV >= 1) {
+    if (caricaV >= 1 && (premuto || autoCarica)) {
       premuto = autoCarica = false;
-      confermo();
+      vibra([18, 60, 28]);
+      rispondoSi();
     }
   }
   ognuno.add(caricaGiro);
   cisaro.addEventListener("pointerdown", (e) => {
-    if (stato.fase !== "chiede") return;
+    if (stato.fase !== "chiede" || giaAcceso) return; // la luce gia' accesa si riapre col tocco («click»)
     e.preventDefault();
     if (cisaro.setPointerCapture) {
       try {
@@ -679,6 +1069,7 @@
       } catch (err) {}
     }
     premuto = true;
+    vibra(8);
     altezzaLumii(ALTEZZA.scrive());
     lumii.metti("scrive");
   });
@@ -686,6 +1077,7 @@
     cisaro.addEventListener(ev, () => {
       if (!premuto) return;
       premuto = false;
+      if (daRifare && stato.fase === "chiede") return preparaRisposta(); // l'invito e' arrivato mentre teneva premuto
       if (caricaV < 1 && stato.fase === "chiede") {
         // corto: sul telefono deve stare su una riga, come l'altro, o il blocco cresce e copre la firma di Babbo
         $("#sottoCarica").textContent = "Quasi! Tieni premuto fino al 100%";
@@ -693,16 +1085,101 @@
       }
     });
   }
+  cisaro.addEventListener("click", () => {
+    if (stato.fase === "chiede" && giaAcceso) confermo();
+  });
   cisaro.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && stato.fase === "chiede") {
       e.preventDefault();
-      autoCarica = true;
+      if (giaAcceso) confermo();
+      else autoCarica = true;
     }
   });
   cisaro.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  $("#lontano").addEventListener("click", () => {
+  // «Ci sarò» caricato. Nella lettera vera la risposta va al registro PRIMA del timbro: il timbro arriva solo se il
+  // registro l'ha presa; se no si torna alla domanda e la pagina dice perche'
+  async function rispondoSi() {
+    daRifare = false;
+    if (registro.modo === "prova") return confermo();
+    stato.fase = "invia";
+    cisaro.querySelector(".testo").textContent = "Invio la risposta…";
+    const esito = await rispondi("si");
+    if (esito === "ok") return confermo();
+    stato.fase = "chiede";
+    if (esito === "riprova") {
+      // la risposta non e' partita: si resta alla domanda com'era (anche chi aveva detto «lontano» e ci ha ripensato
+      // non torna all'abbraccio), col bottone da ricaricare
+      caricaV = 0;
+      premuto = autoCarica = false;
+      $("#sottoCarica").textContent = "Riprova: tieni premuto di nuovo";
+    } else preparaRisposta();
+    vaiAllAngolo("saluta");
+  }
+
+  // una risposta al registro. «ok»; «chiuse» (le risposte si sono chiuse nel frattempo); «fuori» (il link non apre
+  // piu' l'invito); «riprova» (la rete, o il registro affollato: la risposta non e' stata presa)
+  async function rispondi(risposta) {
+    if (!registro.codice) {
+      senzaInvito();
+      return "fuori";
+    }
+    const r = await chiama("risposta", { invito: registro.codice, risposta, trappola: "" });
+    if (r.http === 200 && accogli(r.dati)) return "ok";
+    if (r.http === 409) {
+      registro.chiuse = true;
+      nota("Grazie di cuore: le risposte per la festa si sono chiuse ✦", 6);
+      return "chiuse";
+    }
+    if (r.http === 404) {
+      respingi(r.codice);
+      return "fuori";
+    }
+    nota(r.http === 429 || r.http === 503 ? "Tante risposte tutte insieme: riprova tra un attimo ✦" : "La connessione è lenta: riprova tra un attimo ✦", 5);
+    return "riprova";
+  }
+
+  // la domanda come la sa il registro, quando la lettera ci arriva (o quando il registro risponde dopo): chi aveva
+  // gia' detto si' trova la sua luce accesa (un tocco e torna all'albero), chi festeggia da lontano il suo abbraccio;
+  // a risposte chiuse resta la risposta data, senza bottoni per cambiarla; senza un invito valido, niente bottoni
+  function preparaRisposta() {
+    daRifare = false;
+    if (registro.modo === "prova") return;
+    const fuori = registro.stato === "respinto" || registro.stato === "chiusa" || registro.stato === "assente";
+    const d = registro.stato === "pronto" ? registro.dati : null;
+    const aperte = !fuori && !registro.chiuse;
+    giaAcceso = !fuori && !!d && d.risposta === "si";
+    const lontano = !fuori && !!d && d.risposta === "lontano";
+    caricaV = 0;
+    premuto = autoCarica = false;
+    cisaro.hidden = !aperte && !giaAcceso;
+    $("#lontano").hidden = !aperte;
+    $("#ripensa").hidden = !aperte;
+    $("#chiRaccoglie").hidden = !aperte; // chi tiene la risposta e fino a quando: la dice la lettera che la manda
+    cisaro.setAttribute("aria-label", giaAcceso ? "Ci sarò: la tua luce è già accesa, tocca per rivederla" : "Ci sarò: tieni premuto per confermare");
+    $("#sottoCarica").textContent = fuori ? perche()[0] : giaAcceso ? "Tocca: la tua luce è già accesa" : aperte ? SOTTO : "Le risposte sono chiuse";
+    if (lontano !== carta.classList.contains("lontano")) {
+      carta.classList.toggle("lontano", lontano);
+      musica.volume(lontano ? 0.55 : 1);
+    }
+    if (fuori) nota(perche()[1], 6);
+    adattaLettera();
+  }
+
+  $("#lontano").addEventListener("click", async () => {
     if (stato.fase !== "chiede") return;
+    if (registro.modo !== "prova") {
+      // la lettera vera: prima il registro, poi l'abbraccio
+      const b = $("#lontano");
+      stato.fase = "invia";
+      b.textContent = "Invio la risposta…";
+      const esito = await rispondi("lontano");
+      b.textContent = "Festeggio da lontano";
+      stato.fase = "chiede";
+      if (esito !== "ok") return preparaRisposta();
+    }
+    giaAcceso = false;
+    caricaV = 0;
     carta.classList.add("lontano");
     musica.volume(0.55);
     lumii.metti("occhiolino");
@@ -711,17 +1188,18 @@
   $("#ripensa").addEventListener("click", () => {
     carta.classList.remove("lontano");
     musica.volume(1);
-    $("#sottoCarica").textContent = "Tieni premuto: Lumii carica la slitta";
+    $("#sottoCarica").textContent = SOTTO;
   });
 
   async function confermo() {
     stato.fase = "confermato";
-    cisaro.querySelector(".testo").textContent = "Ci sarò ✦";
+    cisaro.querySelector(".testo").textContent = "Ci sarò\u00a0✦";
     salva({ nome: stato.nome, risposta: "si" });
     const attesa = musica.salta(64);
     await aspetta(Math.max(0, attesa - 0.05));
     // IL TIMBRO, sul colpo finale
     await alBattito(64);
+    posaTimbro();
     carta.classList.add("timbrata");
     carta.classList.remove("chiede");
     const t = centro($(".timbro"));
@@ -740,6 +1218,7 @@
   // la lettera si piega in due, si fa piccola e diventa la saetta d'oro del logo, che vola in alto a destra
   async function piegaEVola() {
     const rc = rett(carta);
+    $("#suono").classList.remove("su-carta"); // la carta se ne va: il tasto della musica torna del velluto
     const pg = document.createElement("div");
     pg.className = "piegatura";
     Object.assign(pg.style, { left: `${rc.left}px`, top: `${rc.top}px`, width: `${rc.width}px`, height: `${rc.height}px` });
@@ -855,6 +1334,7 @@
     }
     const b = boxAlbero();
     const schedaSx = SCHEDA_DI_LATO.matches ? Infinity : (innerWidth - $("#scheda").offsetWidth) / 2;
+    babbo.style.height = ""; // la misura di stile.css, anche se la copertina l'aveva rimpicciolito
     babbo.style.right = "auto";
     babbo.style.left = `${Math.min(b.x, schedaSx) - (babbo.offsetWidth || 340) - 28}px`;
     babbo.style.bottom = "4vh";
@@ -863,19 +1343,26 @@
 
   async function alberoDellaFesta() {
     mostra("albero");
-    const a = luci.creaAlbero({ posti: FESTA.posti, accesi: FESTA.confermati, box: boxAlbero });
+    // la lettera vera: i numeri del registro (gli altri che hanno detto si', e il numero della propria luce, che resta
+    // suo anche dopo un ripensamento); la prova: i numeri d'esempio
+    const d = registro.modo === "vera" && registro.dati ? registro.dati : null;
+    const posti = d ? Math.max(1, d.albero.posti) : FESTA.posti;
+    const altri = d ? entro(d.albero.confermati - 1, 0, posti - 1) : FESTA.confermati;
+    const a = luci.creaAlbero({ posti, accesi: altri, box: boxAlbero });
     a.stato = "compone";
     a.t = 0;
-    $("#numLuce").textContent = String(FESTA.confermati + 1);
+    $("#numLuce").textContent = String(d && d.luce ? d.luce : altri + 1);
     const b = boxAlbero();
     babboAllAlbero();
-    await aspetta(1.6);
-    // la saetta di chi ha appena detto si' arriva dal basso a sinistra (continua il volo in alto a destra)
+    // la saetta di chi ha appena detto si' arriva dal basso a sinistra (continua il volo in alto a destra), dopo un
+    // attimo (l'eta' negativa: intanto l'albero si compone). Il suo posto e' subito dopo le luci degli altri, o prima
+    // se il suo numero e' piu' basso: chi ha risposto prima sta piu' in basso
     await new Promise((ok) => {
       a.mio = {
         da: { x: -30, y: innerHeight + 30 },
-        eta: 0,
+        eta: -1.6,
         durata: 1.25,
+        indice: d && d.luce ? Math.min(d.luce - 1, altri, a.slot.length - 1) : undefined,
         alArrivo: (x, y) => {
           luci.fuoco(b.x + b.w * 0.1, b.y + b.h * 0.35, 0.8);
           setTimeout(() => luci.fuoco(b.x + b.w * 0.9, b.y + b.h * 0.25, 0.9), 220);
@@ -903,6 +1390,64 @@
     lumiiAccantoAllAlbero(b);
     $("#albero").classList.add("scheda-su");
     // la musica finisce col suo finale e resta il silenzio: niente giri in tondo
+    seguiAlbero();
+  }
+
+  // ── l'albero che si aggiorna da solo (la lettera vera): finche' lo si guarda, per un quarto d'ora, ogni 45 secondi
+  // circa, piu' piano se il registro e' affollato. Le luci nuove si accendono con le loro scintille, e gli invitati
+  // nuovi allungano i rami (l'albero si ridisegna e il nome torna accanto alla sua luce)
+  const QUARTO_D_ORA = 15 * 60 * 1000;
+  let seguiFino = 0, seguiTimer = 0, seguiPausa = 45, ultimaLettura = 0;
+  function seguiAlbero() {
+    if (registro.modo !== "vera" || seguiFino) return;
+    seguiFino = Date.now() + QUARTO_D_ORA;
+    ultimaLettura = Date.now();
+    prossimaLettura(false);
+  }
+  function prossimaLettura(subito) {
+    clearTimeout(seguiTimer);
+    if (!seguiFino || Date.now() > seguiFino || registro.stato !== "pronto") return;
+    seguiTimer = setTimeout(rileggi, subito ? 0 : seguiPausa * 1000 * (0.8 + Math.random() * 0.4));
+  }
+  async function rileggi() {
+    // si rilegge solo l'albero che si vede: a pagina nascosta, o con la lettera rivista, si aspetta il giro dopo
+    if (document.hidden || stato.scena !== "albero") return prossimaLettura(false);
+    ultimaLettura = Date.now();
+    const r = await chiama("invito", { invito: registro.codice });
+    if (r.http === 200 && accogli(r.dati)) {
+      seguiPausa = 45;
+      aggiornaAlbero();
+    } else if (r.http === 404) {
+      return respingi(r.codice); // l'albero resta com'e': il link non apre piu' l'invito, o la porta e' spenta
+    } else {
+      seguiPausa = Math.min(300, seguiPausa * 2);
+    }
+    prossimaLettura(false);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && stato.scena === "albero" && Date.now() - ultimaLettura > 30000) prossimaLettura(true);
+  });
+  function aggiornaAlbero() {
+    const a = luci && luci.albero, d = registro.dati;
+    if (!a || !d) return;
+    const posti = Math.max(1, d.albero.posti);
+    const altri = entro(d.albero.confermati - (d.risposta === "si" ? 1 : 0), 0, posti - 1);
+    if (posti !== a.posti) {
+      a.posti = posti;
+      a.rifai();
+      posaEtichetta();
+    }
+    const prima = a.accesi;
+    a.accesi = altri;
+    if (a.stato === "spento") return; // la lettera rivista: le luci nuove si vedono al ritorno
+    for (let k = prima; k < Math.min(altri, prima + 12); k++) {
+      const p = a.posto(k);
+      if (!p) continue;
+      setTimeout(() => {
+        luci.scintille(p.x, p.y, 16, { vel: [40, 220], dim: [5, 12] });
+        luci.onda(p.x, p.y, 70);
+      }, (k - prima) * 160);
+    }
   }
 
   // Lumii accanto all'albero, alla destra del suo lato all'altezza dei piedi (l'albero e' un triangolo): non lo copre
@@ -916,6 +1461,7 @@
   }
 
   // il nome di chi ha confermato accanto alla sua luce (dentro lo schermo anche se e' lungo)
+  let etichettaEl = null;
   function etichetta(x, y) {
     const e = document.createElement("span");
     e.className = "etichetta";
@@ -923,10 +1469,21 @@
     n.className = "etichetta-nome";
     n.textContent = stato.nome || "Tu";
     e.appendChild(n);
-    Object.assign(e.style, { left: `${x + 18}px`, top: `${y}px` });
     document.body.appendChild(e); // fuori dal palco: deve stare sopra le luci accese, che lo coprirebbero
+    etichettaEl = e;
+    mettiEtichetta(x, y);
+  }
+  function mettiEtichetta(x, y) {
+    const e = etichettaEl;
+    Object.assign(e.style, { left: `${x + 18}px`, top: `${y}px` });
     const r = rett(e);
     if (r.right > innerWidth - 8) e.style.left = `${Math.max(8, x - 18 - r.width)}px`;
+  }
+  // dopo il telefono girato l'albero si rifa' con le misure nuove (luci.misura): il nome torna accanto alla sua luce
+  function posaEtichetta() {
+    const a = luci.albero;
+    const p = etichettaEl && a && a.mio && a.slot[a.mio.indice];
+    if (p) mettiEtichetta(p.x, p.y);
   }
 
   // (le etichette si nascondono con visibility: l'animazione di comparsa terrebbe ferma l'opacita')
@@ -937,6 +1494,7 @@
     carta.classList.add("rivista");
     $("#torna").hidden = false;
     adattaLettera();
+    posaTimbro();
     luci.albero.stato = "spento";
     babbo.classList.remove("dentro");
     mostra("lettera");
@@ -950,24 +1508,87 @@
     babboAllAlbero();
     const b = boxAlbero();
     lumiiAccantoAllAlbero(b);
+    if (Date.now() - ultimaLettura > 30000) prossimaLettura(true); // l'albero si rilegge al ritorno
   });
+
+  // il calendario: un evento coi dati della festa (RFC 5545: virgole, punti e virgola e «\» si scrivono col «\»
+  // davanti, le righe oltre i 75 byte vanno a capo con uno spazio). Lo stesso UID per tutti: aggiunto due volte, lo
+  // stesso evento si aggiorna invece di raddoppiare
+  const icsTesto = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  function piegaIcs(riga) {
+    const pezzi = [];
+    let pezzo = "", byte = 0;
+    for (const ch of riga) {
+      const c = ch.codePointAt(0);
+      const b = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+      if (byte + b > (pezzi.length ? 74 : 75)) {
+        pezzi.push(pezzo);
+        pezzo = "";
+        byte = 0;
+      }
+      pezzo += ch;
+      byte += b;
+    }
+    pezzi.push(pezzo);
+    return pezzi.join("\r\n ");
+  }
   $("#calendario").addEventListener("click", () => {
-    if (!FESTA.inizio) return nota("Il calendario si attiva con la data della festa ✦");
-    const due = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nuova Corrente//Christmas Party//IT", "BEGIN:VEVENT", `UID:cp2026-${Date.now()}@nuovacorrente`, `DTSTAMP:${due(new Date())}`, `DTSTART:${due(new Date(FESTA.inizio))}`, `DTEND:${due(new Date(FESTA.fine || FESTA.inizio))}`, "SUMMARY:Christmas Party 2026 · Nuova Corrente", `LOCATION:${FESTA.luogo || ""}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    if (!FESTA.inizio) return nota("Il calendario si attiva con la data della festa\u00a0✦");
+    const utc = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const inizio = new Date(FESTA.inizio);
+    const fine = FESTA.fine && new Date(FESTA.fine) > inizio ? new Date(FESTA.fine) : inizio;
+    const titolo = `${FESTA.titolo || "Christmas Party 2026"} · Nuova Corrente`;
+    // su Android il file .ics finisce nei download e Google Calendar non lo apre: si apre Google Calendar con l'evento
+    // gia' scritto (titolo, giorno e luogo della festa: niente di chi guarda), e si salva con un tocco
+    if (/Android/i.test(navigator.userAgent)) {
+      const q = new URLSearchParams({ action: "TEMPLATE", text: titolo, dates: `${utc(inizio)}/${utc(fine)}`, ctz: "Europe/Rome" });
+      if (FESTA.luogo) q.set("location", FESTA.luogo);
+      window.open(`https://calendar.google.com/calendar/render?${q}`, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const righe = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Nuova Corrente//Christmas Party//IT",
+      "CALSCALE:GREGORIAN",
+      "BEGIN:VEVENT",
+      "UID:christmas-party-2026@nuovacorrente",
+      `DTSTAMP:${utc(new Date())}`,
+      `DTSTART:${utc(inizio)}`,
+      `DTEND:${utc(fine)}`,
+      `SUMMARY:${icsTesto(titolo)}`,
+    ];
+    if (FESTA.luogo) righe.push(`LOCATION:${icsTesto(FESTA.luogo)}`);
+    righe.push("END:VEVENT", "END:VCALENDAR");
+    const url = URL.createObjectURL(new Blob([righe.map(piegaIcs).join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    a.href = url;
     a.download = "christmas-party-2026.ics";
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   });
   $("#mappa").addEventListener("click", (e) => {
     if (FESTA.mappa) return; // il link si apre da se'
     e.preventDefault();
-    nota("La mappa si attiva con il luogo della festa ✦");
+    nota("La mappa si attiva con il luogo della festa\u00a0✦");
   });
   $("#suono").addEventListener("click", (e) => e.currentTarget.classList.toggle("muto", musica.alterna()));
   $("#ricomincia").hidden = !PARAMETRI.has("prova"); // solo per le prove: sul telefono coprirebbe il logo della lettera
   $("#ricomincia").addEventListener("click", () => location.reload());
 
-  window.__invito = { stato, musica, FESTA, get lumii() { return lumii; }, get luci() { return luci; } };
+  // per le prove (strumenti/prova-*.mjs): lo stato della regia e quello del registro, mai il codice del link
+  window.__invito = {
+    stato,
+    musica,
+    FESTA,
+    get lumii() { return lumii; },
+    get luci() { return luci; },
+    get registro() { return { modo: registro.modo, stato: registro.stato, chiuse: registro.chiuse, dati: registro.dati, giaAcceso }; },
+    rileggiAdesso: () => prossimaLettura(true), // l'albero si rilegge subito invece che fra 45 secondi
+  };
+  // il sigillo era gia' stato toccato mentre la pagina arrivava (lo script in testa a index.html ha tenuto il tocco e
+  // sbloccato l'audio): la busta si apre adesso, senza chiedere un secondo tocco
+  if (window.__toccoPresto) apriBusta();
 })();

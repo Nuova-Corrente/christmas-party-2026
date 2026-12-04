@@ -1,11 +1,18 @@
 <!doctype html>
-<html lang="it">
+<html lang="it" translate="no">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#2a0509" />
+    <!-- la lettera e' carta chiara su velluto rosso, sempre: il «tema scuro per i siti» di Chrome e Samsung su Android
+         la ribalterebbe. E resta in italiano: il traduttore del browser smonterebbe le righe che Lumii scrive -->
+    <meta name="color-scheme" content="only light" />
+    <meta name="google" content="notranslate" />
     <title>Babbo Natale ti ha scritto · Christmas Party 2026 · Nuova Corrente</title>
     <meta name="description" content="Apri la lettera: dentro c’è un invito con il tuo nome." />
+    <!-- nessun indirizzo di questa pagina esce verso altri siti (la mappa, il registro) -->
+    <meta name="referrer" content="no-referrer" />
+    <meta name="invito-api" content="" />
     <meta property="og:title" content="Babbo Natale ti ha scritto ✦" />
     <meta property="og:description" content="Apri la lettera: dentro c’è un invito con il tuo nome." />
     <meta property="og:type" content="website" />
@@ -17,21 +24,62 @@
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/png" href="assets/marca/saetta-oro.png" />
     <link rel="apple-touch-icon" href="assets/marca/saetta-oro.png" />
+    <script id="caratteri-anticipati">
+      // i due caratteri della busta si chiedono subito, prima ancora dello stile: il titolo nasce gia' col suo
+      // carattere. Solo dal sito: dal file aperto col doppio clic Chrome rifiuta la richiesta anticipata (CORS sui
+      // file) e la segna come errore, e il carattere arriva comunque con lo stile. Il file unico non ha questo pezzo
+      if (/^https?:$/.test(location.protocol))
+        ["900", "700"].forEach(function (p) {
+          var l = document.createElement("link");
+          l.rel = "preload";
+          l.as = "font";
+          l.type = "font/woff2";
+          l.crossOrigin = "anonymous";
+          l.href = "assets/font/NC-Outfit-" + p + ".woff2";
+          document.head.appendChild(l);
+        });
+    </script>
     <link rel="stylesheet" href="stile.css" />
-    <!-- la musica si scarica subito, insieme alla pagina: dal telefono, col link, e' pronta prima del primo tocco -->
-    <link rel="preload" href="assets/audio/natale.js" as="script" />
+    <!-- la musica (quasi un mega) NON si chiede qui: su una rete lenta passerebbe davanti agli script e il sigillo
+         resterebbe fermo per secondi. La chiede musica.js appena parte, subito dopo gli script (85 kB in tutto) -->
     <script>
       // Il cartello «apri dal link» (#fuori) sta nella pagina per chi non puo' farla partire: l'anteprima dei file
       // sull'iPhone (WhatsApp, File, Mail) non fa girare gli script, e li' il sigillo resterebbe fermo. Qui, appena gli
-      // script girano, il cartello si toglie. Se la lettera non parte entro 12 secondi (un telefono che non ce la fa)
-      // torna, con l'errore scritto piccolo; se poi parte, si toglie di nuovo. Scritto alla vecchia maniera (var,
-      // function): deve girare anche dove il resto non gira.
+      // script girano, il cartello si toglie. Se la lettera non parte entro 12 secondi a pagina arrivata (o entro 45 se
+      // la rete e' cosi' lenta che la pagina sta ancora arrivando) torna, con l'errore scritto piccolo; se poi parte,
+      // si toglie di nuovo. Scritto alla vecchia maniera (var, function): deve girare anche dove il resto non gira.
       (function () {
         var h = document.documentElement, errori = [], dal = Date.now();
         h.className += " js";
         window.addEventListener("error", function (e) {
           errori.push((e && e.message) || "errore");
         });
+        // il sigillo toccato prima che la lettera sia pronta (rete lenta): il tocco non si perde. Dentro il tocco si
+        // sblocca l'audio (le regole dei browser lo vogliono li'), musica.js lo riprende e la lettera si apre da sola
+        // appena arriva. Intanto il sigillo si abbassa e la scritta dice che Lumii sta arrivando.
+        document.addEventListener(
+          "click",
+          function (e) {
+            if (window.__invito || window.__toccoPresto) return;
+            var b = e.target && e.target.closest ? e.target.closest("#busta") : null;
+            if (!b) return;
+            window.__toccoPresto = true;
+            try {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) {
+                if (navigator.audioSession) navigator.audioSession.type = "playback";
+                var c = new AC();
+                if (c.resume) c.resume();
+                window.__audioPresto = c;
+              }
+            } catch (err) {}
+            var s = document.getElementById("sigillo");
+            if (s) s.className += " premuto";
+            var t = document.querySelector(".invito-tocco");
+            if (t) t.textContent = "Un attimo: arriva Lumii";
+          },
+          true
+        );
         var guarda = setInterval(function () {
           if (window.__invito) {
             h.className = h.className.replace(/\s*ferma\b/g, "");
@@ -40,6 +88,7 @@
             return;
           }
           if (Date.now() - dal < 12000) return;
+          if (document.readyState !== "complete" && Date.now() - dal < 45000) return;
           if (/\bjs\b/.test(h.className)) h.className = h.className.replace(/\s*\bjs\b/g, "") + " ferma";
           var p = document.getElementById("fuori-errore");
           if (p && errori.length) p.textContent = "(" + errori[0] + ")";
@@ -60,6 +109,12 @@
       <p class="spiega solo-anteprima">La lettera prende vita con JavaScript attivo nelle impostazioni del browser.</p>
       <p class="spiega solo-ferma">La lettera si apre al meglio col telefono aggiornato all’ultima versione, oppure da un computer.</p>
       <p class="errore" id="fuori-errore"></p>
+    </div>
+    <!-- il telefono in orizzontale: la lettera si legge in verticale (lo mostra stile.css, solo sui telefoni) -->
+    <div class="girala" id="girala" role="status">
+      <div class="girala-telefono" aria-hidden="true"><img src="assets/marca/saetta-oro.png" alt="" /></div>
+      <p class="titolo">Gira il telefono</p>
+      <p class="spiega">La lettera di Babbo Natale si apre in verticale&nbsp;✦</p>
     </div>
     <canvas id="cielo" aria-hidden="true"></canvas>
 
@@ -115,7 +170,7 @@
             <span class="ciao">Ciao</span>
             <label class="campo-nome vuoto" id="campoNome">
               <span class="nome-luce" id="nomeLuce" aria-hidden="true"></span><span class="cursore"></span>
-              <input id="nome" type="text" autocomplete="given-name" autocapitalize="words" maxlength="22" spellcheck="false" enterkeyhint="done" aria-label="Il tuo nome" />
+              <input id="nome" type="text" autocomplete="given-name" autocapitalize="words" autocorrect="off" maxlength="22" spellcheck="false" enterkeyhint="done" aria-label="Il tuo nome" />
               <span class="riga-nome"></span>
             </label><span class="virgola">,</span>
           </div>
@@ -142,6 +197,7 @@
             <button id="cisaro" class="bottone-carica" aria-label="Ci sarò: tieni premuto per confermare"><span class="riempi"></span><span class="testo">Ci sarò</span></button>
             <p class="sotto" id="sottoCarica">Tieni premuto: Lumii carica la slitta</p>
             <button id="lontano" class="bottone-testo">Festeggio da lontano</button>
+            <p class="chi-raccoglie" id="chiRaccoglie" hidden>Nuova Corrente tiene la tua risposta solo per l’albero e la festa, e la cancella dopo la festa.</p>
           </div>
 
           <div class="abbraccio" id="abbraccio">
@@ -186,7 +242,7 @@
           <p class="scheda-riga"><span id="luogo2" class="da-inserire">Luogo della festa</span></p>
           <div class="scheda-azioni">
             <button class="bottone-vetro" id="calendario">Aggiungi al calendario</button>
-            <a class="bottone-vetro" id="mappa" href="#" target="_blank" rel="noopener">Come arrivare</a>
+            <a class="bottone-vetro" id="mappa" href="#" target="_blank" rel="noopener noreferrer">Come arrivare</a>
           </div>
           <button class="bottone-testo" id="rivedi">Rivedi la lettera</button>
         </div>

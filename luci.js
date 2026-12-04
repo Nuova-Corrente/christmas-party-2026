@@ -386,41 +386,63 @@ NC.creaLuci = function creaLuci(tela, saettaImg, logoImg) {
   }
 
   // ── L'ALBERO: le saette di chi ha detto «ci saro'», la stella e' il logo ──────────────────────────────────────────
+  // posti: quanti sono invitati (i posti dell'albero); accesi: quante luci degli ALTRI sono accese. La luce di chi
+  // guarda (a.mio) ha il suo posto, a.mio.indice, e le luci degli altri si contano saltandolo. posti e accesi possono
+  // cambiare mentre l'albero e' in vista (la lettera vera rilegge il registro): dopo posti nuovi si chiama a.rifai()
   let albero = null;
   function creaAlbero({ posti = 90, accesi = 36, box }) {
     const a = { posti, accesi, box, slot: [], stato: "spento", t: 0, stella: 0, mio: null, rifai: null };
+    // il posto della k-esima luce accesa degli altri
+    a.posto = (k) => {
+      const mi = a.mio && a.mio.indice !== undefined ? a.mio.indice : -1;
+      return a.slot[mi >= 0 && k >= mi ? k + 1 : k];
+    };
     a.rifai = () => {
       const b = a.box();
+      const N = Math.max(1, Math.round(a.posti) || 1);
+      // l'albero e' un trapezio: dalla cima (u = 0, un decimo della scatola) alla base (u = 1, tutta la scatola). Le
+      // luci stanno a nido d'ape, alla stessa distanza in ogni verso, quanti che siano gli invitati: con pochi l'albero
+      // resta un triangolo (1, 2, 3... per fila), con tantissimi le luci si fanno piu' piccole invece di ammucchiarsi.
+      // Un posto per invitato, ne' uno di piu' ne' uno di meno
+      const y0 = b.y + b.h * 0.1, alto = b.h * 0.86;
+      const largo = (u) => b.w * (0.1 + 0.9 * u);
+      const passo = Math.sqrt((0.55 * b.w * alto) / (0.866 * N));
+      const triangolo = Math.max(1, Math.floor((Math.sqrt(8 * N + 1) - 1) / 2)); // 1 + 2 + ... + R <= N
+      const R = Math.max(1, Math.min(triangolo, Math.round(alto / (0.866 * passo))));
+      const uFila = (r) => (r + 0.5) / R; // 0 = cima, 1 = base
+      // quante luci per fila: almeno una, le altre in proporzione alla larghezza (le avanzate ai resti piu' grandi), e
+      // nessuna fila piu' piena di quella sotto
+      const pesi = Array.from({ length: R }, (_, r) => largo(uFila(r)));
+      const somma = pesi.reduce((x, y) => x + y, 0);
+      const quote = pesi.map((w) => 1 + ((N - R) * w) / somma);
+      const n = quote.map((q) => Math.floor(q));
+      const resti = quote.map((q, r) => [q - Math.floor(q), r]).sort((x, y) => y[0] - x[0]);
+      for (let i = 0, manca = N - n.reduce((x, y) => x + y, 0); manca > 0; i = (i + 1) % R, manca--) n[resti[i][1]]++;
+      n.sort((x, y) => x - y);
       // file dal basso verso l'alto; in ogni fila dal centro verso i lati (cosi' l'albero si riempie «da terra»)
-      const file = [];
-      const R = 13;
-      let tot = 0;
-      for (let r = 0; r < R; r++) {
-        const u = (r + 0.5) / R; // 0 = cima, 1 = base
-        const largo = b.w * (0.1 + 0.9 * u);
-        const n = Math.max(1, Math.round(1 + u * 12));
-        file.push({ y: b.y + b.h * (0.1 + 0.86 * u), largo, n });
-        tot += n;
-      }
-      // si riscala il numero di posti sulle file
-      const k = posti / tot;
       const s = [];
       let seme = 7;
       const rnd = () => ((seme = (seme * 16807) % 2147483647) / 2147483647);
-      for (let r = file.length - 1; r >= 0; r--) {
-        const f = file[r];
-        const n = Math.max(1, Math.round(f.n * k));
+      const jx = Math.min(10, passo * 0.45), jy = Math.min(12, passo * 0.5);
+      for (let r = R - 1; r >= 0; r--) {
+        const u = uFila(r), w = largo(u), y = y0 + alto * u;
         const riga = [];
-        for (let i = 0; i < n; i++) {
-          const u = n === 1 ? 0.5 : i / (n - 1);
-          riga.push({ x: b.x + b.w / 2 + (u - 0.5) * f.largo + (rnd() - 0.5) * 10, y: f.y + (rnd() - 0.5) * 12, fase: rnd() * 6.28 });
+        for (let i = 0; i < n[r]; i++) {
+          const v = n[r] === 1 ? 0.5 : i / (n[r] - 1);
+          riga.push({ x: b.x + b.w / 2 + (v - 0.5) * w + (rnd() - 0.5) * jx, y: y + (rnd() - 0.5) * jy, fase: rnd() * 6.28 });
         }
         riga.sort((p, q) => Math.abs(p.x - (b.x + b.w / 2)) - Math.abs(q.x - (b.x + b.w / 2)));
         s.push(...riga);
       }
-      a.slot = s.slice(0, posti);
+      a.slot = s;
+      if (a.mio && a.mio.indice !== undefined) a.mio.indice = Math.min(a.mio.indice, a.slot.length - 1);
       a.cima = { x: b.x + b.w / 2, y: b.y + b.h * 0.02 };
-      a.dim = Math.max(13, Math.min(22, b.w / 15));
+      // la misura di una luce segue la distanza fra le luci; la stella e la luce di chi guarda restano grandi
+      a.dimStella = Math.max(13, Math.min(22, b.w / 15));
+      a.dim = Math.max(7, Math.min(22, passo * 0.76));
+      a.dimMia = Math.max(a.dim, a.dimStella * 0.85);
+      // gli aloni si sommano (lighter): quando le luci non possono piu' rimpicciolire, ognuno si fa piu' leggero
+      a.lume = Math.min(1, Math.pow((passo * 0.76) / a.dim, 2));
       // da dove arrivano, per la composizione
       for (const p of a.slot) if (!p.da) p.da = { x: caso(-0.2, 1.2) * W, y: caso(0.6, 1.3) * H };
     };
@@ -436,6 +458,7 @@ NC.creaLuci = function creaLuci(tela, saettaImg, logoImg) {
     const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
     const d = a.dim;
     const h = d * ar;
+    const mi = a.mio && a.mio.indice !== undefined ? a.mio.indice : -1;
     for (let i = 0; i < a.slot.length; i++) {
       const p = a.slot[i];
       const ritardo = (i / a.slot.length) * 0.9;
@@ -443,33 +466,37 @@ NC.creaLuci = function creaLuci(tela, saettaImg, logoImg) {
       if (u <= 0) continue;
       const x = p.da.x + (p.x - p.da.x) * u;
       const y = p.da.y + (p.y - p.da.y) * u;
-      if (a.mio && a.mio.indice === i) continue; // il posto di chi conferma lo disegna la sua saetta
-      const acceso = i < a.accesi;
+      if (i === mi) continue; // il posto di chi conferma lo disegna la sua saetta
+      // le luci degli altri si contano saltando quel posto: le prime «accesi» sono accese
+      const acceso = (mi >= 0 && i > mi ? i - 1 : i) < a.accesi;
       if (acceso) {
         const tw = 0.72 + 0.28 * Math.sin(t * 2.2 + p.fase);
-        ctx.globalAlpha = tw * u;
+        ctx.globalAlpha = tw * u * a.lume;
         ctx.drawImage(saettaAlone, x - d, y - h, d * 2, h * 2);
+        ctx.globalAlpha = tw * u;
         ctx.drawImage(saettaOro, x - d / 2, y - h / 2, d, h);
       } else {
         ctx.globalAlpha = 0.24 * u;
         ctx.drawImage(saettaSpenta, x - d / 2, y - h / 2, d, h);
       }
     }
-    // la saetta di chi ha appena confermato: vola al SUO posto (il primo libero quando parte) e li' resta, piu' viva
+    // la saetta di chi ha appena confermato: vola al SUO posto (se non e' dato, il primo libero quando parte) e li'
+    // resta, piu' viva. Con l'eta' negativa aspetta il suo momento, fuori dallo schermo e senza scintille
     if (a.mio) {
       const m = a.mio;
       if (m.indice === undefined) m.indice = Math.min(a.accesi, a.slot.length - 1);
       m.eta += dt;
       const u = ease(m.eta / m.durata);
-      const p = a.slot[m.indice];
+      const p = m.eta >= 0 ? a.slot[m.indice] : null;
       if (p) {
         const x = m.da.x + (p.x - m.da.x) * u + Math.sin(u * Math.PI) * -40;
         const y = m.da.y + (p.y - m.da.y) * u;
         if (u < 1) scintille(x, y, 2, { vel: [10, 60], vita: [0.3, 0.7], g: 20, dim: [4, 9] });
         const k = u < 1 ? 1.6 : 1.15 + Math.max(0, 0.75 - (m.eta - m.durata) * 1.2) + 0.12 * Math.sin(t * 4);
+        const dm = a.dimMia, hm = dm * ar;
         ctx.globalAlpha = 1;
-        ctx.drawImage(saettaAlone, x - d * k, y - h * k, d * 2 * k, h * 2 * k);
-        ctx.drawImage(saettaOro, x - (d * k) / 2, y - (h * k) / 2, d * k, h * k);
+        ctx.drawImage(saettaAlone, x - dm * k, y - hm * k, dm * 2 * k, hm * 2 * k);
+        ctx.drawImage(saettaOro, x - (dm * k) / 2, y - (hm * k) / 2, dm * k, hm * k);
         if (u >= 1 && !m.arrivata) {
           m.arrivata = true;
           scintille(x, y, 36, { vel: [60, 300], dim: [5, 12] });
@@ -481,7 +508,7 @@ NC.creaLuci = function creaLuci(tela, saettaImg, logoImg) {
     // la stella in cima: il logo, che pulsa e si accende sui colpi
     a.stella = Math.max(0.35, a.stella - dt * 0.8);
     const st = a.cima;
-    const lw = d * 3.1;
+    const lw = a.dimStella * 3.1;
     const lh = lw * (logoImg.naturalHeight / logoImg.naturalWidth);
     const pul = 0.75 + 0.25 * Math.sin(t * 3);
     ctx.globalAlpha = Math.min(1, a.stella * pul + 0.15);

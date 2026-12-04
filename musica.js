@@ -60,8 +60,9 @@
   NC.creaMusica = function creaMusica(src, opzioni) {
     const AC = window.AudioContext || window.webkitAudioContext;
     let ctx = null;
+    // il sigillo toccato prima che la pagina fosse pronta: l'audio l'ha gia' sbloccato lo script in testa (index.html)
     try {
-      ctx = AC ? new AC() : null;
+      ctx = window.__audioPresto || (AC ? new AC() : null);
     } catch (e) {
       ctx = null;
     }
